@@ -1,0 +1,2674 @@
+-- Samurai Executor v4.0 (Complete Revamp - Fixed & Enhanced)
+-- Put inside StarterGui → LocalScript
+
+local player = game.Players.LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.Name = "SamuraiExecutorUI"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- Services
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+-- Handle character reset
+player.CharacterAdded:Connect(function()
+    wait(1)
+    print("Samurai Executor: Character reset detected, script still active!")
+end)
+
+-- User rank system
+local developers = {
+    [1756714873420] = true,
+    [8221246311] = true,
+}
+
+local function getUserRank()
+    if developers[player.UserId] then
+        return "Developer"
+    else
+        return "Member"
+    end
+end
+
+-- Enhanced executor detection
+local detectedExecutor = nil
+
+local function detectExecutor()
+    if detectedExecutor then
+        return detectedExecutor
+    end
+    
+    if KRNL_LOADED then
+        detectedExecutor = "KRNL"
+    elseif syn then
+        detectedExecutor = "Synapse X"
+    elseif getgenv then
+        local success, result
+        
+        success, result = pcall(function() return getgenv().solara or getgenv().Solara end)
+        if success and result then
+            detectedExecutor = "Solara"
+        else
+            success, result = pcall(function() return getgenv().delta or getgenv().Delta end)
+            if success and result then
+                detectedExecutor = "Delta"
+            else
+                success, result = pcall(function() return getgenv().wave or getgenv().Wave end)
+                if success and result then
+                    detectedExecutor = "Wave"
+                else
+                    success, result = pcall(function() return getgenv().fluxus or getgenv().Fluxus end)
+                    if success and result then
+                        detectedExecutor = "Fluxus"
+                    else
+                        success, result = pcall(function() return getgenv().arceus or getgenv().ArceusX end)
+                        if success and result then
+                            detectedExecutor = "Arceus X"
+                        else
+                            success, result = pcall(function() return getgenv().xeno or getgenv().Xeno end)
+                            if success and result then
+                                detectedExecutor = "Xeno"
+                            else
+                                detectedExecutor = "Generic"
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    else
+        detectedExecutor = "Unknown"
+    end
+    
+    return detectedExecutor
+end
+
+-- Settings
+local settings = {
+    theme = "Xeno",
+    backgroundId = "",
+    lineNumbers = true,
+    syntaxHighlighting = true
+}
+
+-- Storage keys
+local STORAGE_KEY = "SamuraiExecutor_Scripts_" .. player.UserId
+local SETTINGS_KEY = "SamuraiExecutor_Settings_" .. player.UserId
+
+-- Rainbow effect variables
+local rainbowEnabled = false
+local rainbowConnections = {}
+
+-- Function to create rainbow effect
+local function createRainbowEffect(object)
+    if rainbowConnections[object] then
+        rainbowConnections[object]:Disconnect()
+    end
+    
+    rainbowConnections[object] = RunService.Heartbeat:Connect(function()
+        if rainbowEnabled then
+            local hue = (tick() % 5) / 5
+            local color = Color3.fromHSV(hue, 1, 1)
+            if object:FindFirstChild("UIStroke") then
+                object.UIStroke.Color = color
+            end
+        end
+    end)
+end
+
+-- Syntax Highlighting System
+local syntaxColors = {
+    keywords = Color3.fromRGB(86, 156, 214),
+    strings = Color3.fromRGB(255, 255, 100),
+    comments = Color3.fromRGB(106, 153, 85),
+    numbers = Color3.fromRGB(181, 206, 168),
+    functions = Color3.fromRGB(220, 220, 170),
+    operators = Color3.fromRGB(212, 212, 212),
+    default = Color3.fromRGB(212, 212, 212)
+}
+
+local luaKeywords = {
+    "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
+    "if", "in", "local", "nil", "not", "or", "repeat", "return", "then",
+    "true", "until", "while", "game", "workspace", "script", "print", "wait",
+    "spawn", "Instance", "new", "Vector3", "Color3", "fromRGB", "pairs",
+    "ipairs", "next", "type", "tostring", "tonumber", "pcall", "xpcall"
+}
+
+-- Built-in Scripts Storage
+local builtinScripts = {
+    {
+        name = "rezexis 99NITF",
+        code = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/Rezexis/Main-Lua/refs/heads/main/Loader.lua"))()',
+        author = "Rezexis,Faust,Ark",
+        tags = {"universal", "hub"}
+    },
+    {
+        name = "ringta-INK",
+        code = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/wefwef127382/inkgames.github.io/refs/heads/main/ringta.lua"))()',
+        author = "Ringta",
+        tags = {"ink", "universal"}
+    },
+    {
+        name = "Ringta-SAB",
+        code = 'loadstring(game:HttpGet("https://api.luarmor.net/files/v3/loaders/4dfd8f97b48ec9c81706cb36a3f382d8.lua"))()',
+        author = "Ringta",
+        tags = {"sab", "universal"}
+    },
+    {
+        name = "Paint Writer",
+        code = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/herbetsmith34-netizen/roblox-printer/8d472fde8c923b620c4a4c71829c2ee38d02862c/printer",true))()',
+        author = "Slasher",
+        tags = {"paint", "tools"}
+    },
+    {
+        name = "Infinite Yield",
+        code = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()',
+        author = "Edge",
+        tags = {"admin", "commands"}
+    },
+    {
+        name = "Simple Spy",
+        code = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/REDzHUB/SimpleSpy/main/SimpleSpyBeta.lua"))()',
+        author = "REDz",
+        tags = {"spy", "debug"}
+    }
+}
+
+-- Enhanced themes with modern design
+local themes = {
+    Xeno = {
+        main = Color3.fromRGB(17, 17, 17),
+        secondary = Color3.fromRGB(25, 25, 25),
+        button = Color3.fromRGB(35, 35, 35),
+        accent = Color3.fromRGB(0, 162, 255),
+        text = Color3.fromRGB(255, 255, 255),
+        green = Color3.fromRGB(46, 204, 113),
+        sidebar = Color3.fromRGB(22, 22, 22),
+        lineNumbers = Color3.fromRGB(80, 80, 80),
+        editor = Color3.fromRGB(10, 10, 10)
+    },
+    Gray = {
+        main = Color3.fromRGB(20, 20, 20),
+        secondary = Color3.fromRGB(15, 15, 15),
+        button = Color3.fromRGB(40, 40, 40),
+        accent = Color3.fromRGB(60, 60, 60),
+        text = Color3.fromRGB(255, 255, 255),
+        green = Color3.fromRGB(0, 255, 0),
+        sidebar = Color3.fromRGB(25, 25, 25),
+        lineNumbers = Color3.fromRGB(100, 100, 100),
+        editor = Color3.fromRGB(15, 15, 15)
+    },
+    Dark = {
+        main = Color3.fromRGB(10, 10, 10),
+        secondary = Color3.fromRGB(15, 15, 15),
+        button = Color3.fromRGB(25, 25, 25),
+        accent = Color3.fromRGB(138, 43, 226),
+        text = Color3.fromRGB(255, 255, 255),
+        green = Color3.fromRGB(50, 205, 50),
+        sidebar = Color3.fromRGB(12, 12, 12),
+        lineNumbers = Color3.fromRGB(70, 70, 70),
+        editor = Color3.fromRGB(8, 8, 8)
+    }
+}
+
+-- Modern Icons
+local icons = {
+    file = "📄",
+    save = "💾",
+    star = "⭐",
+    bot = "🤖",
+    message = "💬",
+    crown = "👑",
+    settings = "⚙️",
+    play = "▶️",
+    trash = "🗑️",
+    search = "🔍",
+    x = "✕",
+    code = "📝",
+    folder = "📁",
+    download = "⬇️",
+    edit = "✏️",
+    rainbow = "🌈",
+    samurai = "⚔️"
+}
+
+-- Z-Index levels (Fixed proper layering)
+local ZIndex = {
+    Background = 1,
+    MainFrame = 10,
+    ContentArea = 15,
+    Editor = 20,
+    Popups = 100,
+    TopMost = 200
+}
+
+-- Activation Button (Modern Design)
+local activateBtn = Instance.new("ImageButton")
+activateBtn.Size = UDim2.new(0, 70, 0, 70)
+activateBtn.Position = UDim2.new(0, 10, 0, 10)
+activateBtn.BackgroundColor3 = Color3.fromRGB(17, 17, 17)
+activateBtn.Image = "rbxassetid://99224451763710"
+activateBtn.BorderSizePixel = 0
+activateBtn.Active = true
+activateBtn.Draggable = true
+activateBtn.ZIndex = ZIndex.TopMost
+activateBtn.Parent = gui
+
+local activateCorner = Instance.new("UICorner")
+activateCorner.CornerRadius = UDim.new(0.5, 0)
+activateCorner.Parent = activateBtn
+
+local activateStroke = Instance.new("UIStroke")
+activateStroke.Color = Color3.fromRGB(0, 162, 255)
+activateStroke.Thickness = 3
+activateStroke.Transparency = 0.2
+activateStroke.Parent = activateBtn
+
+-- Pulsing animation for activate button
+local pulseInfo = TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local pulseTween = TweenService:Create(activateStroke, pulseInfo, {Transparency = 0.8})
+pulseTween:Play()
+
+-- AI Button (Replaced circular AI button with sidebar AI button)
+local aiBtn = Instance.new("TextButton")
+aiBtn.Size = UDim2.new(0, 50, 0, 50)
+aiBtn.Position = UDim2.new(0, 5, 0, 90)
+aiBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+aiBtn.Text = "AI"
+aiBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+aiBtn.Font = Enum.Font.GothamBold
+aiBtn.TextSize = 16
+aiBtn.BorderSizePixel = 0
+aiBtn.Active = true
+aiBtn.Draggable = true
+aiBtn.ZIndex = ZIndex.TopMost
+aiBtn.Parent = gui
+
+local aiBtnCorner = Instance.new("UICorner")
+aiBtnCorner.CornerRadius = UDim.new(0.5, 0)
+aiBtnCorner.Parent = aiBtn
+
+local aiBtnGlow = Instance.new("UIStroke")
+aiBtnGlow.Color = Color3.fromRGB(88, 101, 242)
+aiBtnGlow.Thickness = 2
+aiBtnGlow.Transparency = 0.3
+aiBtnGlow.Parent = aiBtn
+
+-- Main Frame (Modern Design)
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 650, 0, 450)
+frame.Position = UDim2.new(0.5, -325, 0.5, -225)
+frame.BackgroundColor3 = themes[settings.theme].main
+frame.BorderSizePixel = 0
+frame.Visible = false
+frame.Active = true
+frame.ZIndex = ZIndex.MainFrame
+frame.Parent = gui
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0, 20)
+frameCorner.Parent = frame
+
+local frameBorder = Instance.new("UIStroke")
+frameBorder.Color = themes[settings.theme].accent
+frameBorder.Thickness = 2
+frameBorder.Transparency = 0.3
+frameBorder.Parent = frame
+
+-- Modern shadow effect
+local shadowFrame = Instance.new("Frame")
+shadowFrame.Size = UDim2.new(1, 10, 1, 10)
+shadowFrame.Position = UDim2.new(0, -5, 0, -5)
+shadowFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+shadowFrame.BackgroundTransparency = 0.8
+shadowFrame.BorderSizePixel = 0
+shadowFrame.ZIndex = ZIndex.MainFrame - 1
+shadowFrame.Parent = frame
+
+local shadowCorner = Instance.new("UICorner")
+shadowCorner.CornerRadius = UDim.new(0, 25)
+shadowCorner.Parent = shadowFrame
+
+-- Custom background image
+local backgroundImage = Instance.new("ImageLabel")
+backgroundImage.Size = UDim2.new(1, 0, 1, 0)
+backgroundImage.Position = UDim2.new(0, 0, 0, 0)
+backgroundImage.BackgroundTransparency = 1
+backgroundImage.ImageTransparency = 0.7
+backgroundImage.ScaleType = Enum.ScaleType.Crop
+backgroundImage.Image = ""
+backgroundImage.ZIndex = ZIndex.Background
+backgroundImage.Parent = frame
+
+local backgroundCorner = Instance.new("UICorner")
+backgroundCorner.CornerRadius = UDim.new(0, 20)
+backgroundCorner.Parent = backgroundImage
+
+-- Enhanced Sidebar
+local sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 100, 1, 0)
+sidebar.Position = UDim2.new(0, 0, 0, 0)
+sidebar.BackgroundColor3 = themes[settings.theme].sidebar
+sidebar.BackgroundTransparency = 0.05
+sidebar.BorderSizePixel = 0
+sidebar.ZIndex = ZIndex.ContentArea
+sidebar.Parent = frame
+
+local sidebarCorner = Instance.new("UICorner")
+sidebarCorner.CornerRadius = UDim.new(0, 20)
+sidebarCorner.Parent = sidebar
+
+local sidebarFix = Instance.new("Frame")
+sidebarFix.Size = UDim2.new(0, 20, 1, 0)
+sidebarFix.Position = UDim2.new(1, -20, 0, 0)
+sidebarFix.BackgroundColor3 = themes[settings.theme].sidebar
+sidebarFix.BackgroundTransparency = 0.05
+sidebarFix.BorderSizePixel = 0
+sidebarFix.ZIndex = ZIndex.ContentArea
+sidebarFix.Parent = sidebar
+
+-- Main content area (Enhanced)
+local contentArea = Instance.new("Frame")
+contentArea.Size = UDim2.new(1, -100, 1, 0)
+contentArea.Position = UDim2.new(0, 100, 0, 0)
+contentArea.BackgroundTransparency = 1
+contentArea.ZIndex = ZIndex.ContentArea
+contentArea.Parent = frame
+
+-- Modern Title Bar
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 55)
+titleBar.BackgroundColor3 = themes[settings.theme].secondary
+titleBar.BackgroundTransparency = 0.1
+titleBar.BorderSizePixel = 0
+titleBar.ZIndex = ZIndex.ContentArea + 1
+titleBar.Parent = contentArea
+
+local titleCorner = Instance.new("UICorner")
+titleCorner.CornerRadius = UDim.new(0, 20)
+titleCorner.Parent = titleBar
+
+local titleFix = Instance.new("Frame")
+titleFix.Size = UDim2.new(1, 0, 0, 20)
+titleFix.Position = UDim2.new(0, 0, 1, -20)
+titleFix.BackgroundColor3 = themes[settings.theme].secondary
+titleFix.BackgroundTransparency = 0.1
+titleFix.BorderSizePixel = 0
+titleFix.ZIndex = ZIndex.ContentArea + 1
+titleFix.Parent = titleBar
+
+-- Logo and enhanced title
+local logoImage = Instance.new("ImageLabel")
+logoImage.Size = UDim2.new(0, 40, 0, 40)
+logoImage.Position = UDim2.new(0, 15, 0, 8)
+logoImage.BackgroundTransparency = 1
+logoImage.Image = "rbxassetid://99224451763710"
+logoImage.ZIndex = ZIndex.ContentArea + 2
+logoImage.Parent = titleBar
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -250, 1, 0)
+title.Position = UDim2.new(0, 60, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "⚔️ Samurai Executor v4.0"
+title.TextColor3 = themes[settings.theme].text
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextSize = 20
+title.ZIndex = ZIndex.ContentArea + 2
+title.Parent = titleBar
+
+-- Enhanced status indicator
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(0, 250, 0, 25)
+statusLabel.Position = UDim2.new(1, -290, 0, 5)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Ready | " .. detectExecutor() .. " | " .. getUserRank()
+statusLabel.TextColor3 = themes[settings.theme].green
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextSize = 11
+statusLabel.TextXAlignment = Enum.TextXAlignment.Right
+statusLabel.ZIndex = ZIndex.ContentArea + 2
+statusLabel.Parent = titleBar
+
+local function updateStatus(message)
+    local executor = detectExecutor()
+    local rank = getUserRank()
+    statusLabel.Text = message .. " | " .. executor .. " | " .. rank
+end
+
+-- Modern close button
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 40, 0, 35)
+closeBtn.Position = UDim2.new(1, -45, 0, 10)
+closeBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+closeBtn.Text = "✕"
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 18
+closeBtn.ZIndex = ZIndex.ContentArea + 2
+closeBtn.Parent = titleBar
+
+local closeBtnCorner = Instance.new("UICorner")
+closeBtnCorner.CornerRadius = UDim.new(0, 10)
+closeBtnCorner.Parent = closeBtn
+
+-- Enhanced Script Editor Container
+local editorContainer = Instance.new("Frame")
+editorContainer.Size = UDim2.new(1, -20, 1, -115)
+editorContainer.Position = UDim2.new(0, 10, 0, 65)
+editorContainer.BackgroundColor3 = themes[settings.theme].editor
+editorContainer.BackgroundTransparency = 0.05
+editorContainer.BorderSizePixel = 0
+editorContainer.ZIndex = ZIndex.Editor
+editorContainer.Parent = contentArea
+
+local editorCorner = Instance.new("UICorner")
+editorCorner.CornerRadius = UDim.new(0, 15)
+editorCorner.Parent = editorContainer
+
+local editorStroke = Instance.new("UIStroke")
+editorStroke.Color = themes[settings.theme].accent
+editorStroke.Thickness = 1
+editorStroke.Transparency = 0.6
+editorStroke.Parent = editorContainer
+
+-- Modern Line Numbers Frame
+local lineNumbersFrame = Instance.new("Frame")
+lineNumbersFrame.Size = UDim2.new(0, 60, 1, 0)
+lineNumbersFrame.Position = UDim2.new(0, 0, 0, 0)
+lineNumbersFrame.BackgroundColor3 = themes[settings.theme].secondary
+lineNumbersFrame.BackgroundTransparency = 0.2
+lineNumbersFrame.BorderSizePixel = 0
+lineNumbersFrame.ZIndex = ZIndex.Editor + 1
+lineNumbersFrame.Parent = editorContainer
+
+local lineNumbersCorner = Instance.new("UICorner")
+lineNumbersCorner.CornerRadius = UDim.new(0, 15)
+lineNumbersCorner.Parent = lineNumbersFrame
+
+-- Line numbers separator with gradient
+local separator = Instance.new("Frame")
+separator.Size = UDim2.new(0, 2, 1, 0)
+separator.Position = UDim2.new(1, 0, 0, 0)
+separator.BackgroundColor3 = themes[settings.theme].accent
+separator.BorderSizePixel = 0
+separator.ZIndex = ZIndex.Editor + 1
+separator.Parent = lineNumbersFrame
+
+-- Line Numbers ScrollingFrame
+local lineNumbersScroll = Instance.new("ScrollingFrame")
+lineNumbersScroll.Size = UDim2.new(1, -10, 1, -15)
+lineNumbersScroll.Position = UDim2.new(0, 5, 0, 10)
+lineNumbersScroll.BackgroundTransparency = 1
+lineNumbersScroll.ScrollBarThickness = 0
+lineNumbersScroll.ScrollingEnabled = false
+lineNumbersScroll.ZIndex = ZIndex.Editor + 1
+lineNumbersScroll.Parent = lineNumbersFrame
+
+local lineNumbersList = Instance.new("UIListLayout")
+lineNumbersList.FillDirection = Enum.FillDirection.Vertical
+lineNumbersList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+lineNumbersList.VerticalAlignment = Enum.VerticalAlignment.Top
+lineNumbersList.SortOrder = Enum.SortOrder.LayoutOrder
+lineNumbersList.Padding = UDim.new(0, 1)
+lineNumbersList.Parent = lineNumbersScroll
+
+-- Enhanced Script Editor Frame
+local scriptFrame = Instance.new("ScrollingFrame")
+scriptFrame.Size = UDim2.new(1, -65, 1, -15)
+scriptFrame.Position = UDim2.new(0, 65, 0, 10)
+scriptFrame.BackgroundTransparency = 1
+scriptFrame.ScrollBarThickness = 8
+scriptFrame.ZIndex = ZIndex.Editor + 1
+scriptFrame.Parent = editorContainer
+
+-- Enhanced Script TextBox with modern styling
+local scriptBox = Instance.new("TextBox")
+scriptBox.Size = UDim2.new(1, -20, 1, 0)
+scriptBox.Position = UDim2.new(0, 15, 0, 0)
+scriptBox.BackgroundTransparency = 1
+scriptBox.TextColor3 = themes[settings.theme].text
+scriptBox.Font = Enum.Font.Code
+scriptBox.TextSize = 15
+scriptBox.MultiLine = true
+scriptBox.Text = "-- ⚔️ Samurai Executor v4.0!\nprint(\"Hello World from Samurai!\")"
+scriptBox.ClearTextOnFocus = false
+scriptBox.TextXAlignment = Enum.TextXAlignment.Left
+scriptBox.TextYAlignment = Enum.TextYAlignment.Top
+scriptBox.ZIndex = ZIndex.Editor + 2
+scriptBox.Parent = scriptFrame
+
+-- AI Script Generator (Enhanced)
+local function generateAIScript(command)
+    local scriptTemplates = {
+        ["float"] = "-- ⚔️ AI Generated Float Script\nlocal player = game.Players.LocalPlayer\nlocal char = player.Character\nlocal rootPart = char:FindFirstChild('HumanoidRootPart')\n\nif rootPart then\n    local bodyPosition = Instance.new('BodyPosition')\n    bodyPosition.MaxForce = Vector3.new(4000, 4000, 4000)\n    bodyPosition.Position = rootPart.Position + Vector3.new(0, 5, 0)\n    bodyPosition.Parent = rootPart\n    print('Float enabled!')\nend",
+        
+        ["fly"] = "-- ⚔️ AI Generated Fly Script\nlocal player = game.Players.LocalPlayer\nlocal char = player.Character\nlocal humanoid = char:FindFirstChild('Humanoid')\nlocal rootPart = char:FindFirstChild('HumanoidRootPart')\n\nif humanoid and rootPart then\n    local bodyVelocity = Instance.new('BodyVelocity')\n    bodyVelocity.MaxForce = Vector3.new(4000, 4000, 4000)\n    bodyVelocity.Velocity = Vector3.new(0, 0, 0)\n    bodyVelocity.Parent = rootPart\n    \n    local function fly()\n        local speed = 16\n        bodyVelocity.Velocity = Vector3.new(0, 0, 0)\n        \n        if game:GetService('UserInputService'):IsKeyDown(Enum.KeyCode.W) then\n            bodyVelocity.Velocity = bodyVelocity.Velocity + (workspace.CurrentCamera.CFrame.LookVector * speed)\n        end\n        if game:GetService('UserInputService'):IsKeyDown(Enum.KeyCode.S) then\n            bodyVelocity.Velocity = bodyVelocity.Velocity - (workspace.CurrentCamera.CFrame.LookVector * speed)\n        end\n        if game:GetService('UserInputService'):IsKeyDown(Enum.KeyCode.A) then\n            bodyVelocity.Velocity = bodyVelocity.Velocity - (workspace.CurrentCamera.CFrame.RightVector * speed)\n        end\n        if game:GetService('UserInputService'):IsKeyDown(Enum.KeyCode.D) then\n            bodyVelocity.Velocity = bodyVelocity.Velocity + (workspace.CurrentCamera.CFrame.RightVector * speed)\n        end\n        if game:GetService('UserInputService'):IsKeyDown(Enum.KeyCode.Space) then\n            bodyVelocity.Velocity = bodyVelocity.Velocity + Vector3.new(0, speed, 0)\n        end\n        if game:GetService('UserInputService'):IsKeyDown(Enum.KeyCode.LeftShift) then\n            bodyVelocity.Velocity = bodyVelocity.Velocity - Vector3.new(0, speed, 0)\n        end\n    end\n    \n    game:GetService('RunService').Heartbeat:Connect(fly)\n    print('Fly enabled! Use WASD, Space, and Shift to fly.')\nend",
+        
+        ["esp"] = "-- ⚔️ AI Generated ESP Script\nlocal Players = game:GetService('Players')\nlocal RunService = game:GetService('RunService')\nlocal player = Players.LocalPlayer\n\nlocal function createESP(targetPlayer)\n    if targetPlayer == player then return end\n    \n    local function addESP(character)\n        if not character or not character:FindFirstChild('HumanoidRootPart') then return end\n        \n        local billboard = Instance.new('BillboardGui')\n        billboard.Parent = character.HumanoidRootPart\n        billboard.Size = UDim2.new(0, 100, 0, 50)\n        billboard.StudsOffset = Vector3.new(0, 3, 0)\n        billboard.AlwaysOnTop = true\n        \n        local nameLabel = Instance.new('TextLabel')\n        nameLabel.Parent = billboard\n        nameLabel.Size = UDim2.new(1, 0, 1, 0)\n        nameLabel.BackgroundTransparency = 1\n        nameLabel.Text = targetPlayer.Name\n        nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)\n        nameLabel.TextStrokeTransparency = 0\n        nameLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)\n        nameLabel.Font = Enum.Font.GothamBold\n        nameLabel.TextSize = 14\n        \n        local highlight = Instance.new('Highlight')\n        highlight.Parent = character\n        highlight.FillColor = Color3.fromRGB(255, 0, 0)\n        highlight.OutlineColor = Color3.fromRGB(255, 255, 255)\n        highlight.FillTransparency = 0.5\n        highlight.OutlineTransparency = 0\n    end\n    \n    if targetPlayer.Character then\n        addESP(targetPlayer.Character)\n    end\n    \n    targetPlayer.CharacterAdded:Connect(addESP)\nend\n\nfor _, otherPlayer in pairs(Players:GetPlayers()) do\n    createESP(otherPlayer)\nend\n\nPlayers.PlayerAdded:Connect(createESP)\n\nprint('ESP enabled for all players!')",
+        
+        ["cframefly"] = "-- ⚔️ AI Generated CFrame Fly Script\nlocal player = game.Players.LocalPlayer\nlocal char = player.Character\nlocal rootPart = char:FindFirstChild('HumanoidRootPart')\nlocal camera = workspace.CurrentCamera\nlocal UserInputService = game:GetService('UserInputService')\nlocal RunService = game:GetService('RunService')\n\nif rootPart then\n    local flying = true\n    local speed = 16\n    local bodyVelocity = Instance.new('BodyVelocity')\n    bodyVelocity.MaxForce bodyVelocity.MaxForce = Vector3.new(4000, 4000, 4000)\n    bodyVelocity.Velocity = Vector3.new(0, 0, 0)\n    bodyVelocity.Parent = rootPart\n    \n    local function updateFly()\n        if not flying then return end\n        \n        local moveVector = Vector3.new(0, 0, 0)\n        \n        if UserInputService:IsKeyDown(Enum.KeyCode.W) then\n            moveVector = moveVector + camera.CFrame.LookVector\n        end\n        if UserInputService:IsKeyDown(Enum.KeyCode.S) then\n            moveVector = moveVector - camera.CFrame.LookVector\n        end\n        if UserInputService:IsKeyDown(Enum.KeyCode.A) then\n            moveVector = moveVector - camera.CFrame.RightVector\n        end\n        if UserInputService:IsKeyDown(Enum.KeyCode.D) then\n            moveVector = moveVector + camera.CFrame.RightVector\n        end\n        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then\n            moveVector = moveVector + Vector3.new(0, 1, 0)\n        end\n        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then\n            moveVector = moveVector - Vector3.new(0, 1, 0)\n        end\n        \n        bodyVelocity.Velocity = moveVector * speed\n    end\n    \n    RunService.Heartbeat:Connect(updateFly)\n    print('CFrame Fly enabled! Use WASD, Space, and Shift to fly.')\nend",
+
+        ["teleport"] = "-- ⚔️ AI Generated Teleport Script\nlocal Players = game:GetService('Players')\nlocal player = Players.LocalPlayer\n\nlocal function teleportToPlayer(username)\n    local targetPlayer = nil\n    for _, p in pairs(Players:GetPlayers()) do\n        if p.Name:lower():find(username:lower()) or p.DisplayName:lower():find(username:lower()) then\n            targetPlayer = p\n            break\n        end\n    end\n    \n    if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild('HumanoidRootPart') then\n        if player.Character and player.Character:FindFirstChild('HumanoidRootPart') then\n            player.Character.HumanoidRootPart.CFrame = targetPlayer.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, -3)\n            print('Teleported to ' .. targetPlayer.Name .. '!')\n        else\n            print('Your character is not loaded!')\n        end\n    else\n        print('Player not found or their character is not loaded!')\n    end\nend\n\n-- Example usage:\nteleportToPlayer('username') -- Replace 'username' with actual player name"
+    }
+    
+    return scriptTemplates[command] or "-- AI Command not found\nprint('Available AI commands: float, fly, esp, cframefly, teleport')\n-- Type /ai followed by a command name"
+end
+
+-- AI Chat System (Enhanced)
+local function generateAIResponse(message)
+    local lowerMessage = message:lower()
+    
+    -- Handle script generation requests
+    if lowerMessage:find("make") and (lowerMessage:find("script") or lowerMessage:find("code")) then
+        if lowerMessage:find("fly") then
+            return "I'll generate a fly script for you! Use the command /ai fly to get it loaded into the executor."
+        elseif lowerMessage:find("float") then
+            return "I'll create a float script! Use /ai float to load it."
+        elseif lowerMessage:find("esp") then
+            return "I can make an ESP script for you! Use /ai esp to generate it."
+        elseif lowerMessage:find("teleport") then
+            return "I can create a teleport script! Use /ai teleport [username] to teleport to a player."
+        else
+            return "I can help you make scripts! I can generate: fly, float, ESP, teleport, and CFrame fly scripts. Just tell me what you need or use the /ai commands!"
+        end
+    end
+    
+    -- Handle learning requests
+    if lowerMessage:find("learn") or lowerMessage:find("teach") or lowerMessage:find("how to") then
+        return "I'd love to help you learn scripting! Here are some basics:\n\n• Variables: local myVar = 'value'\n• Functions: function myFunction() end\n• Services: game:GetService('Players')\n• Instances: Instance.new('Part')\n\nWhat specific aspect would you like to learn about?"
+    end
+    
+    -- Handle help requests
+    if lowerMessage:find("help") or lowerMessage:find("commands") then
+        return "Here are my available commands:\n\n• /ai float - Generate float script\n• /ai fly - Generate fly script\n• /ai esp - Generate ESP script\n• /ai teleport [username] - Generate teleport script\n• /ai cframefly - Generate CFrame fly script\n• /ai join discord - Get Discord invite\n• /ai creators - Show creators info\n• /ai lets chat - Start conversation mode\n\nI can also help you learn scripting or create custom scripts!"
+    end
+    
+    local responses = {
+        ["hello"] = "Hello! I'm the Samurai AI assistant. How can I help you with scripts today?",
+        ["hey"] = "Hey there! Ready to generate some awesome scripts?",
+        ["hi"] = "Hi! I'm here to help with your scripting needs. What would you like to create?",
+        ["what can you do"] = "I can generate various scripts for you! I specialize in movement scripts (fly, float, speed) and utility scripts (ESP). I can also teach you how to script!",
+        ["thanks"] = "You're welcome! Happy to help with your scripting adventures!",
+        ["thank you"] = "No problem! Let me know if you need any other scripts generated.",
+        ["good"] = "Glad I could help! Feel free to ask for more script assistance anytime.",
+        ["nice"] = "Thanks! I'm here whenever you need script generation help.",
+        ["cool"] = "I'm glad you think so! What script should we work on next?",
+        ["awesome"] = "Thank you! Ready to create more awesome scripts together?",
+        ["who are you"] = "I'm the Samurai AI, your personal script generation assistant! I'm here to help you create and modify Roblox scripts.",
+        ["what is your name"] = "I'm Samurai AI, built into this executor to help you with script generation and assistance!",
+        ["creators"] = "The Samurai Executor was created by Revborn and the Samurai development team!",
+        ["join discord"] = "Here's our Discord server: discord.gg/BEvGWKK4 - Join us for support and updates!"
+    }
+    
+    -- Check for exact matches first
+    for trigger, response in pairs(responses) do
+        if lowerMessage == trigger or lowerMessage:find(trigger) then
+            return response
+        end
+    end
+    
+    -- Default responses for unrecognized messages
+    local defaultResponses = {
+        "I'm still learning! Try asking me to generate a script or use commands like /ai float, /ai fly, /ai esp, or /ai teleport.",
+        "That's interesting! I'm specialized in script generation. What kind of script would you like me to create?",
+        "I understand you want to chat! I'm here to help with scripting. Try /ai [command] to generate scripts or ask me to teach you something!",
+        "I'm the Samurai AI assistant! I can help generate scripts for you and teach you how to code. What would you like to learn?",
+        "Nice! I'm ready to help with script generation and learning. What can I create or teach you today?"
+    }
+    
+    return defaultResponses[math.random(1, #defaultResponses)]
+end
+
+-- Function to update line numbers (Enhanced)
+local function updateLineNumbers()
+    for _, child in pairs(lineNumbersScroll:GetChildren()) do
+        if child:IsA("TextLabel") then
+            child:Destroy()
+        end
+    end
+    
+    local lines = scriptBox.Text:split("\n")
+    local maxLines = math.max(#lines, 100)
+    
+    for i = 1, maxLines do
+        local lineLabel = Instance.new("TextLabel")
+        lineLabel.Size = UDim2.new(1, 0, 0, 22)
+        lineLabel.BackgroundTransparency = 1
+        lineLabel.Text = tostring(i)
+        lineLabel.TextColor3 = themes[settings.theme].lineNumbers
+        lineLabel.Font = Enum.Font.Code
+        lineLabel.TextSize = 13
+        lineLabel.TextXAlignment = Enum.TextXAlignment.Center
+        lineLabel.LayoutOrder = i
+        lineLabel.ZIndex = ZIndex.Editor + 2
+        lineLabel.Parent = lineNumbersScroll
+    end
+    
+    lineNumbersScroll.CanvasSize = UDim2.new(0, 0, 0, maxLines * 22)
+end
+
+-- Enhanced Syntax Highlighting Function
+local function applySyntaxHighlighting()
+    for _, child in pairs(scriptFrame:GetChildren()) do
+        if child.Name == "SyntaxHighlight" then
+            child:Destroy()
+        end
+    end
+    
+    if not settings.syntaxHighlighting then return end
+    
+    local text = scriptBox.Text
+    local lines = text:split("\n")
+    
+    for lineNum, line in pairs(lines) do
+        local yPos = (lineNum - 1) * 22
+        
+        if line:match("^%s*%-%-") then
+            local highlight = Instance.new("TextLabel")
+            highlight.Name = "SyntaxHighlight"
+            highlight.Size = UDim2.new(1, -20, 0, 22)
+            highlight.Position = UDim2.new(0, 15, 0, yPos)
+            highlight.BackgroundTransparency = 1
+            highlight.Text = line
+            highlight.TextColor3 = syntaxColors.comments
+            highlight.Font = Enum.Font.Code
+            highlight.TextSize = 15
+            highlight.TextXAlignment = Enum.TextXAlignment.Left
+            highlight.ZIndex = ZIndex.Editor + 3
+            highlight.Parent = scriptFrame
+        end
+    end
+end
+
+-- Update editor when text changes
+scriptBox.Changed:Connect(function(property)
+    if property == "Text" then
+        updateLineNumbers()
+        applySyntaxHighlighting()
+        
+        local lines = scriptBox.Text:split("\n")
+        local textHeight = math.max(#lines * 22 + 50, scriptFrame.AbsoluteSize.Y)
+        scriptBox.Size = UDim2.new(1, -20, 0, textHeight)
+        scriptFrame.CanvasSize = UDim2.new(0, 0, 0, textHeight)
+        lineNumbersScroll.CanvasSize = UDim2.new(0, 0, 0, textHeight)
+        
+        lineNumbersScroll.CanvasPosition = Vector2.new(0, scriptFrame.CanvasPosition.Y)
+        
+        local text = scriptBox.Text:lower()
+        if text:find("^/ai") then
+            if text:find("/ai float") then
+                scriptBox.Text = generateAIScript("float")
+                updateStatus("AI Float script generated")
+            elseif text:find("/ai fly") then
+                scriptBox.Text = generateAIScript("fly")
+                updateStatus("AI Fly script generated")
+            elseif text:find("/ai esp") then
+                scriptBox.Text = generateAIScript("esp")
+                updateStatus("AI ESP script generated")
+            elseif text:find("/ai cframefly") then
+                scriptBox.Text = generateAIScript("cframefly")
+                updateStatus("AI CFrame Fly script generated")
+            elseif text:find("/ai teleport") then
+                scriptBox.Text = generateAIScript("teleport")
+                updateStatus("AI Teleport script generated")
+            end
+        end
+    end
+end)
+
+-- Sync scrolling between script editor and line numbers
+scriptFrame:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+    lineNumbersScroll.CanvasPosition = Vector2.new(0, scriptFrame.CanvasPosition.Y)
+end)
+
+-- Modern Bottom Tab
+local bottomTab = Instance.new("Frame")
+bottomTab.Size = UDim2.new(1, -20, 0, 40)
+bottomTab.Position = UDim2.new(0, 10, 1, -50)
+bottomTab.BackgroundColor3 = themes[settings.theme].secondary
+bottomTab.BackgroundTransparency = 0.1
+bottomTab.BorderSizePixel = 0
+bottomTab.ZIndex = ZIndex.ContentArea + 1
+bottomTab.Parent = contentArea
+
+local bottomTabCorner = Instance.new("UICorner")
+bottomTabCorner.CornerRadius = UDim.new(0, 12)
+bottomTabCorner.Parent = bottomTab
+
+-- Enhanced bottom buttons
+local runBtn = Instance.new("TextButton")
+runBtn.Size = UDim2.new(0.5, -5, 1, -6)
+runBtn.Position = UDim2.new(0, 3, 0, 3)
+runBtn.BackgroundColor3 = Color3.fromRGB(46, 204, 113)
+runBtn.Text = "▶️ Execute Script"
+runBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+runBtn.Font = Enum.Font.GothamBold
+runBtn.TextSize = 13
+runBtn.ZIndex = ZIndex.ContentArea + 2
+runBtn.Parent = bottomTab
+
+local runBtnCorner = Instance.new("UICorner")
+runBtnCorner.CornerRadius = UDim.new(0, 10)
+runBtnCorner.Parent = runBtn
+
+local clearBtn = Instance.new("TextButton")
+clearBtn.Size = UDim2.new(0.5, -5, 1, -6)
+clearBtn.Position = UDim2.new(0.5, 2, 0, 3)
+clearBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+clearBtn.Text = "🗑️ Clear Editor"
+clearBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+clearBtn.Font = Enum.Font.GothamBold
+clearBtn.TextSize = 13
+clearBtn.ZIndex = ZIndex.ContentArea + 2
+clearBtn.Parent = bottomTab
+
+local clearBtnCorner = Instance.new("UICorner")
+clearBtnCorner.CornerRadius = UDim.new(0, 10)
+clearBtnCorner.Parent = clearBtn
+
+-- Enhanced Sidebar Button Creation Function
+local function createSidebarButton(text, icon, yPos, color)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -12, 0, 45)
+    btn.Position = UDim2.new(0, 6, 0, yPos)
+    btn.BackgroundColor3 = color or themes[settings.theme].button
+    btn.Text = icon .. "\n" .. text
+    btn.TextColor3 = themes[settings.theme].text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 10
+    btn.ZIndex = ZIndex.ContentArea + 1
+    btn.Parent = sidebar
+    
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 12)
+    btnCorner.Parent = btn
+    
+    local btnStroke = Instance.new("UIStroke")
+    btnStroke.Color = themes[settings.theme].accent
+    btnStroke.Thickness = 1
+    btnStroke.Transparency = 0.5
+    btnStroke.Parent = btn
+    
+    createRainbowEffect(btn)
+    
+    -- Hover effect
+    btn.MouseEnter:Connect(function()
+        local hoverTween = TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundTransparency = 0.2})
+        hoverTween:Play()
+    end)
+    
+    btn.MouseLeave:Connect(function()
+        local hoverTween = TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundTransparency = 0})
+        hoverTween:Play()
+    end)
+    
+    return btn
+end
+
+-- Create Enhanced Sidebar Buttons
+local scriptsBtn = createSidebarButton("Scripts", "📁", 15)
+local saveBtn = createSidebarButton("Save", "💾", 70)
+local builtinBtn = createSidebarButton("Built-in", "⭐", 125, Color3.fromRGB(255, 193, 7))
+local aiSidebarBtn = createSidebarButton("AI Chat", "🤖", 180, Color3.fromRGB(88, 101, 242))
+local discordBtn = createSidebarButton("Discord", "💬", 235, Color3.fromRGB(88, 101, 242))
+local creditsBtn = createSidebarButton("Credits", "👑", 290, Color3.fromRGB(255, 193, 7))
+local settingsMenuBtn = createSidebarButton("Settings", "⚙️", 345, Color3.fromRGB(128, 128, 128))
+
+-- AI Commands Window
+local aiCommandsFrame = Instance.new("Frame")
+aiCommandsFrame.Size = UDim2.new(0, 450, 0, 500)
+aiCommandsFrame.Position = UDim2.new(0.5, -225, 0.5, -250)
+aiCommandsFrame.BackgroundColor3 = themes[settings.theme].main
+aiCommandsFrame.BorderSizePixel = 0
+aiCommandsFrame.Visible = false
+aiCommandsFrame.Active = true
+aiCommandsFrame.Draggable = true
+aiCommandsFrame.ZIndex = ZIndex.Popups
+aiCommandsFrame.Parent = gui
+
+local aiCommandsFrameCorner = Instance.new("UICorner")
+aiCommandsFrameCorner.CornerRadius = UDim.new(0, 20)
+aiCommandsFrameCorner.Parent = aiCommandsFrame
+
+local aiCommandsFrameStroke = Instance.new("UIStroke")
+aiCommandsFrameStroke.Color = Color3.fromRGB(88, 101, 242)
+aiCommandsFrameStroke.Thickness = 2
+aiCommandsFrameStroke.Transparency = 0.2
+aiCommandsFrameStroke.Parent = aiCommandsFrame
+
+createRainbowEffect(aiCommandsFrame)
+
+-- AI Commands Title Bar
+local aiCommandsTitleBar = Instance.new("Frame")
+aiCommandsTitleBar.Size = UDim2.new(1, 0, 0, 50)
+aiCommandsTitleBar.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+aiCommandsTitleBar.BorderSizePixel = 0
+aiCommandsTitleBar.ZIndex = ZIndex.Popups + 1
+aiCommandsTitleBar.Parent = aiCommandsFrame
+
+local aiCommandsTitleCorner = Instance.new("UICorner")
+aiCommandsTitleCorner.CornerRadius = UDim.new(0, 20)
+aiCommandsTitleCorner.Parent = aiCommandsTitleBar
+
+local aiCommandsTitle = Instance.new("TextLabel")
+aiCommandsTitle.Size = UDim2.new(1, -50, 1, 0)
+aiCommandsTitle.Position = UDim2.new(0, 15, 0, 0)
+aiCommandsTitle.BackgroundTransparency = 1
+aiCommandsTitle.Text = "🤖 Samurai AI Commands"
+aiCommandsTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+aiCommandsTitle.Font = Enum.Font.GothamBold
+aiCommandsTitle.TextSize = 18
+aiCommandsTitle.TextXAlignment = Enum.TextXAlignment.Left
+aiCommandsTitle.ZIndex = ZIndex.Popups + 2
+aiCommandsTitle.Parent = aiCommandsTitleBar
+
+local aiCommandsCloseBtn = Instance.new("TextButton")
+aiCommandsCloseBtn.Size = UDim2.new(0, 40, 0, 35)
+aiCommandsCloseBtn.Position = UDim2.new(1, -45, 0, 8)
+aiCommandsCloseBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+aiCommandsCloseBtn.Text = "✕"
+aiCommandsCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+aiCommandsCloseBtn.Font = Enum.Font.GothamBold
+aiCommandsCloseBtn.TextSize = 18
+aiCommandsCloseBtn.ZIndex = ZIndex.Popups + 2
+aiCommandsCloseBtn.Parent = aiCommandsTitleBar
+
+local aiCommandsCloseBtnCorner = Instance.new("UICorner")
+aiCommandsCloseBtnCorner.CornerRadius = UDim.new(0, 10)
+aiCommandsCloseBtnCorner.Parent = aiCommandsCloseBtn
+
+-- AI Commands List
+local commandsList = Instance.new("ScrollingFrame")
+commandsList.Size = UDim2.new(1, -20, 1, -65)
+commandsList.Position = UDim2.new(0, 10, 0, 55)
+commandsList.BackgroundColor3 = themes[settings.theme].editor
+commandsList.BorderSizePixel = 0
+commandsList.ScrollBarThickness = 6
+commandsList.ZIndex = ZIndex.Popups + 1
+commandsList.Parent = aiCommandsFrame
+
+local commandsListCorner = Instance.new("UICorner")
+commandsListCorner.CornerRadius = UDim.new(0, 15)
+commandsListCorner.Parent = commandsList
+
+-- Function to create command button
+local function createCommandButton(command, description, yPos)
+    local btnFrame = Instance.new("Frame")
+    btnFrame.Size = UDim2.new(1, -10, 0, 60)
+    btnFrame.Position = UDim2.new(0, 5, 0, yPos)
+    btnFrame.BackgroundColor3 = themes[settings.theme].secondary
+    btnFrame.BorderSizePixel = 0
+    btnFrame.ZIndex = ZIndex.Popups + 2
+    btnFrame.Parent = commandsList
+    
+    local btnFrameCorner = Instance.new("UICorner")
+    btnFrameCorner.CornerRadius = UDim.new(0, 12)
+    btnFrameCorner.Parent = btnFrame
+    
+    local btnFrameStroke = Instance.new("UIStroke")
+    btnFrameStroke.Color = themes[settings.theme].accent
+    btnFrameStroke.Thickness = 1
+    btnFrameStroke.Transparency = 0.6
+    btnFrameStroke.Parent = btnFrame
+    
+    local commandBtn = Instance.new("TextButton")
+    commandBtn.Size = UDim2.new(1, -80, 1, 0)
+    commandBtn.Position = UDim2.new(0, 10, 0, 0)
+    commandBtn.BackgroundTransparency = 1
+    commandBtn.Text = command .. "\n" .. description
+    commandBtn.TextColor3 = themes[settings.theme].text
+    commandBtn.Font = Enum.Font.Gotham
+    commandBtn.TextSize = 11
+    commandBtn.TextXAlignment = Enum.TextXAlignment.Left
+    commandBtn.TextYAlignment = Enum.TextYAlignment.Center
+    commandBtn.ZIndex = ZIndex.Popups + 3
+    commandBtn.Parent = btnFrame
+    
+    local useBtn = Instance.new("TextButton")
+    useBtn.Size = UDim2.new(0, 70, 0, 40)
+    useBtn.Position = UDim2.new(1, -75, 0, 10)
+    useBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+    useBtn.Text = "Use"
+    useBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    useBtn.Font = Enum.Font.GothamBold
+    useBtn.TextSize = 12
+    useBtn.ZIndex = ZIndex.Popups + 3
+    useBtn.Parent = btnFrame
+    
+    local useBtnCorner = Instance.new("UICorner")
+    useBtnCorner.CornerRadius = UDim.new(0, 8)
+    useBtnCorner.Parent = useBtn
+    
+    return useBtn
+end
+
+-- Create command buttons
+local floatBtn = createCommandButton("/ai float", "Make your character float in air", 5)
+local flyBtn = createCommandButton("/ai fly", "Enable flying with WASD controls", 70)
+local espBtn = createCommandButton("/ai esp", "See all players through walls", 135)
+local teleportBtn = createCommandButton("/ai teleport (username)", "Teleport to any player instantly", 200)
+local cframeflyBtn = createCommandButton("/ai cframefly", "Advanced CFrame-based flying", 265)
+local discordBtn2 = createCommandButton("/ai join discord", "Get Discord server invite link", 330)
+local creatorsBtn = createCommandButton("/ai creators", "Show creator information", 395)
+local chatBtn = createCommandButton("/ai lets chat", "Start interactive chat with AI", 460)
+
+-- Update canvas size
+commandsList.CanvasSize = UDim2.new(0, 0, 0, 530)
+
+-- AI Chat Window (for /ai lets chat)
+local aiChatFrame = Instance.new("Frame")
+aiChatFrame.Size = UDim2.new(0, 500, 0, 450)
+aiChatFrame.Position = UDim2.new(0.5, -250, 0.5, -225)
+aiChatFrame.BackgroundColor3 = themes[settings.theme].main
+aiChatFrame.BorderSizePixel = 0
+aiChatFrame.Visible = false
+aiChatFrame.Active = true
+aiChatFrame.Draggable = true
+aiChatFrame.ZIndex = ZIndex.Popups
+aiChatFrame.Parent = gui
+
+local aiChatFrameCorner = Instance.new("UICorner")
+aiChatFrameCorner.CornerRadius = UDim.new(0, 20)
+aiChatFrameCorner.Parent = aiChatFrame
+
+local aiChatFrameStroke = Instance.new("UIStroke")
+aiChatFrameStroke.Color = Color3.fromRGB(88, 101, 242)
+aiChatFrameStroke.Thickness = 2
+aiChatFrameStroke.Transparency = 0.2
+aiChatFrameStroke.Parent = aiChatFrame
+
+createRainbowEffect(aiChatFrame)
+
+local aiChatTitleBar = Instance.new("Frame")
+aiChatTitleBar.Size = UDim2.new(1, 0, 0, 50)
+aiChatTitleBar.BackgroundColor3 = themes[settings.theme].secondary
+aiChatTitleBar.BorderSizePixel = 0
+aiChatTitleBar.ZIndex = ZIndex.Popups + 1
+aiChatTitleBar.Parent = aiChatFrame
+
+local aiChatTitleCorner = Instance.new("UICorner")
+aiChatTitleCorner.CornerRadius = UDim.new(0, 20)
+aiChatTitleCorner.Parent = aiChatTitleBar
+
+local aiChatTitle = Instance.new("TextLabel")
+aiChatTitle.Size = UDim2.new(1, -60, 1, 0)
+aiChatTitle.Position = UDim2.new(0, 20, 0, 0)
+aiChatTitle.BackgroundTransparency = 1
+aiChatTitle.Text = "🤖 Chat with Samurai AI"
+aiChatTitle.TextColor3 = themes[settings.theme].text
+aiChatTitle.Font = Enum.Font.GothamBold
+aiChatTitle.TextSize = 18
+aiChatTitle.TextXAlignment = Enum.TextXAlignment.Left
+aiChatTitle.ZIndex = ZIndex.Popups + 2
+aiChatTitle.Parent = aiChatTitleBar
+
+local aiChatCloseBtn = Instance.new("TextButton")
+aiChatCloseBtn.Size = UDim2.new(0, 40, 0, 35)
+aiChatCloseBtn.Position = UDim2.new(1, -45, 0, 8)
+aiChatCloseBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+aiChatCloseBtn.Text = "✕"
+aiChatCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+aiChatCloseBtn.Font = Enum.Font.GothamBold
+aiChatCloseBtn.TextSize = 18
+aiChatCloseBtn.ZIndex = ZIndex.Popups + 2
+aiChatCloseBtn.Parent = aiChatTitleBar
+
+local aiChatCloseBtnCorner = Instance.new("UICorner")
+aiChatCloseBtnCorner.CornerRadius = UDim.new(0, 10)
+aiChatCloseBtnCorner.Parent = aiChatCloseBtn
+
+local aiChatScrollFrame = Instance.new("ScrollingFrame")
+aiChatScrollFrame.Size = UDim2.new(1, -20, 1, -110)
+aiChatScrollFrame.Position = UDim2.new(0, 10, 0, 60)
+aiChatScrollFrame.BackgroundColor3 = themes[settings.theme].editor
+aiChatScrollFrame.BorderSizePixel = 0
+aiChatScrollFrame.ScrollBarThickness = 6
+aiChatScrollFrame.ZIndex = ZIndex.Popups + 1
+aiChatScrollFrame.Parent = aiChatFrame
+
+local aiChatScrollCorner = Instance.new("UICorner")
+aiChatScrollCorner.CornerRadius = UDim.new(0, 15)
+aiChatScrollCorner.Parent = aiChatScrollFrame
+
+local aiChatList = Instance.new("UIListLayout")
+aiChatList.FillDirection = Enum.FillDirection.Vertical
+aiChatList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+aiChatList.VerticalAlignment = Enum.VerticalAlignment.Top
+aiChatList.SortOrder = Enum.SortOrder.LayoutOrder
+aiChatList.Padding = UDim.new(0, 10)
+aiChatList.Parent = aiChatScrollFrame
+
+local aiChatInput = Instance.new("TextBox")
+aiChatInput.Size = UDim2.new(1, -90, 0, 40)
+aiChatInput.Position = UDim2.new(0, 10, 1, -50)
+aiChatInput.BackgroundColor3 = themes[settings.theme].secondary
+aiChatInput.Text = ""
+aiChatInput.PlaceholderText = "Type /ai [command] or just chat with me..."
+aiChatInput.TextColor3 = themes[settings.theme].text
+aiChatInput.Font = Enum.Font.Gotham
+aiChatInput.TextSize = 13
+aiChatInput.TextXAlignment = Enum.TextXAlignment.Left
+aiChatInput.ZIndex = ZIndex.Popups + 1
+aiChatInput.Parent = aiChatFrame
+
+local aiChatInputCorner = Instance.new("UICorner")
+aiChatInputCorner.CornerRadius = UDim.new(0, 10)
+aiChatInputCorner.Parent = aiChatInput
+
+local aiChatSendBtn = Instance.new("TextButton")
+aiChatSendBtn.Size = UDim2.new(0, 70, 0, 40)
+aiChatSendBtn.Position = UDim2.new(1, -80, 1, -50)
+aiChatSendBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+aiChatSendBtn.Text = "Send"
+aiChatSendBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+aiChatSendBtn.Font = Enum.Font.GothamBold
+aiChatSendBtn.TextSize = 13
+aiChatSendBtn.ZIndex = ZIndex.Popups + 1
+aiChatSendBtn.Parent = aiChatFrame
+
+local aiChatSendCorner = Instance.new("UICorner")
+aiChatSendCorner.CornerRadius = UDim.new(0, 10)
+aiChatSendCorner.Parent = aiChatSendBtn
+
+-- Function to add message to chat
+local function addChatMessage(sender, message, isAI)
+    local messageFrame = Instance.new("Frame")
+    messageFrame.Size = UDim2.new(1, -10, 0, 0)
+    messageFrame.BackgroundTransparency = 1
+    messageFrame.ZIndex = ZIndex.Popups + 2
+    messageFrame.Parent = aiChatScrollFrame
+    
+    local messageLabel = Instance.new("TextLabel")
+    messageLabel.Size = UDim2.new(1, -10, 1, 0)
+    messageLabel.Position = UDim2.new(0, 5, 0, 0)
+    messageLabel.BackgroundColor3 = isAI and Color3.fromRGB(88, 101, 242) or themes[settings.theme].button
+    messageLabel.Text = (isAI and "🤖 " or "👤 ") .. sender .. ": " .. message
+    messageLabel.TextColor3 = themes[settings.theme].text
+    messageLabel.Font = Enum.Font.Gotham
+    messageLabel.TextSize = 12
+    messageLabel.TextWrapped = true
+    messageLabel.TextXAlignment = Enum.TextXAlignment.Left
+    messageLabel.TextYAlignment = Enum.TextYAlignment.Top
+    messageLabel.ZIndex = ZIndex.Popups + 3
+    messageLabel.Parent = messageFrame
+    
+    local messageLabelCorner = Instance.new("UICorner")
+    messageLabelCorner.CornerRadius = UDim.new(0, 10)
+    messageLabelCorner.Parent = messageLabel
+    
+    messageLabel.Size = UDim2.new(1, -10, 0, messageLabel.TextBounds.Y + 15)
+    messageFrame.Size = UDim2.new(1, -10, 0, messageLabel.TextBounds.Y + 20)
+    
+    aiChatScrollFrame.CanvasSize = UDim2.new(0, 0, 0, aiChatList.AbsoluteContentSize.Y + 20)
+    aiChatScrollFrame.CanvasPosition = Vector2.new(0, aiChatScrollFrame.CanvasSize.Y.Offset)
+end
+
+-- Function to handle AI chat
+local function handleAIChat(message)
+    addChatMessage(player.Name, message, false)
+    
+    local cleanMessage = message:lower()
+    if cleanMessage:match("^/ai%s+(.+)") then
+        local command = cleanMessage:match("^/ai%s+(.+)")
+        
+        if command == "float" or command == "fly" or command == "esp" or command == "cframefly" or command == "teleport" then
+            local script = generateAIScript(command)
+            scriptBox.Text = script
+            addChatMessage("Samurai AI", "I've generated a " .. command .. " script for you! Check the main executor window.", true)
+            updateLineNumbers()
+            applySyntaxHighlighting()
+            return
+        elseif command == "join discord" then
+            if setclipboard then
+                setclipboard("https://discord.gg/BEvGWKK4")
+                addChatMessage("Samurai AI", "Discord link copied to clipboard! discord.gg/BEvGWKK4", true)
+            else
+                addChatMessage("Samurai AI", "Discord server: discord.gg/BEvGWKK4", true)
+            end
+            return
+        elseif command == "creators" then
+            addChatMessage("Samurai AI", "Samurai Executor was created by Revborn and the Samurai development team! We're passionate about creating the best mobile executor experience.", true)
+            return
+        elseif command:find("make") then
+            local scriptType = command:match("make (.+)")
+            if scriptType then
+                if scriptType:find("fly") then
+                    scriptBox.Text = generateAIScript("fly")
+                    addChatMessage("Samurai AI", "I've created a custom fly script for you!", true)
+                elseif scriptType:find("float") then
+                    scriptBox.Text = generateAIScript("float")
+                    addChatMessage("Samurai AI", "Float script generated and loaded!", true)
+                elseif scriptType:find("esp") then
+                    scriptBox.Text = generateAIScript("esp")
+                    addChatMessage("Samurai AI", "ESP script created and ready to use!", true)
+                else
+                    addChatMessage("Samurai AI", "I'm working on learning how to make " .. scriptType .. " scripts. Try asking for fly, float, ESP, or teleport scripts for now!", true)
+                end
+                updateLineNumbers()
+                applySyntaxHighlighting()
+                return
+            end
+        end
+        
+        local response = generateAIResponse(command)
+        addChatMessage("Samurai AI", response, true)
+    else
+        local response = generateAIResponse(message)
+        addChatMessage("Samurai AI", response, true)
+    end
+end
+
+-- Built-in Scripts Window (Enhanced)
+local builtinFrame = Instance.new("Frame")
+builtinFrame.Size = UDim2.new(0, 550, 0, 500)
+builtinFrame.Position = UDim2.new(0.5, -275, 0.5, -250)
+builtinFrame.BackgroundColor3 = themes[settings.theme].main
+builtinFrame.BorderSizePixel = 0
+builtinFrame.Visible = false
+builtinFrame.Active = true
+builtinFrame.Draggable = true
+builtinFrame.ZIndex = ZIndex.Popups
+builtinFrame.Parent = gui
+
+local builtinFrameCorner = Instance.new("UICorner")
+builtinFrameCorner.CornerRadius = UDim.new(0, 20)
+builtinFrameCorner.Parent = builtinFrame
+
+local builtinFrameStroke = Instance.new("UIStroke")
+builtinFrameStroke.Color = Color3.fromRGB(255, 193, 7)
+builtinFrameStroke.Thickness = 2
+builtinFrameStroke.Transparency = 0.2
+builtinFrameStroke.Parent = builtinFrame
+
+createRainbowEffect(builtinFrame)
+
+local builtinTitle = Instance.new("TextLabel")
+builtinTitle.Size = UDim2.new(1, 0, 0, 50)
+builtinTitle.BackgroundColor3 = themes[settings.theme].secondary
+builtinTitle.BorderSizePixel = 0
+builtinTitle.Text = "⭐ Built-in Scripts Hub"
+builtinTitle.TextColor3 = themes[settings.theme].text
+builtinTitle.Font = Enum.Font.GothamBold
+builtinTitle.TextSize = 18
+builtinTitle.ZIndex = ZIndex.Popups + 1
+builtinTitle.Parent = builtinFrame
+
+local builtinTitleCorner = Instance.new("UICorner")
+builtinTitleCorner.CornerRadius = UDim.new(0, 20)
+builtinTitleCorner.Parent = builtinTitle
+
+local builtinCloseBtn = Instance.new("TextButton")
+builtinCloseBtn.Size = UDim2.new(0, 40, 0, 35)
+builtinCloseBtn.Position = UDim2.new(1, -45, 0, 8)
+builtinCloseBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+builtinCloseBtn.Text = "✕"
+builtinCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+builtinCloseBtn.Font = Enum.Font.GothamBold
+builtinCloseBtn.TextSize = 18
+builtinCloseBtn.ZIndex = ZIndex.Popups + 2
+builtinCloseBtn.Parent = builtinTitle
+
+local builtinCloseBtnCorner = Instance.new("UICorner")
+builtinCloseBtnCorner.CornerRadius = UDim.new(0, 10)
+builtinCloseBtnCorner.Parent = builtinCloseBtn
+
+-- Enhanced Search Bar
+local searchFrame = Instance.new("Frame")
+searchFrame.Size = UDim2.new(1, -20, 0, 45)
+searchFrame.Position = UDim2.new(0, 10, 0, 60)
+searchFrame.BackgroundColor3 = themes[settings.theme].secondary
+searchFrame.BorderSizePixel = 0
+searchFrame.ZIndex = ZIndex.Popups + 1
+searchFrame.Parent = builtinFrame
+
+local searchFrameCorner = Instance.new("UICorner")
+searchFrameCorner.CornerRadius = UDim.new(0, 12)
+searchFrameCorner.Parent = searchFrame
+
+local searchIcon = Instance.new("TextLabel")
+searchIcon.Size = UDim2.new(0, 35, 1, 0)
+searchIcon.Position = UDim2.new(0, 10, 0, 0)
+searchIcon.BackgroundTransparency = 1
+searchIcon.Text = "🔍"
+searchIcon.TextColor3 = Color3.fromRGB(150, 150, 150)
+searchIcon.Font = Enum.Font.GothamBold
+searchIcon.TextSize = 18
+searchIcon.ZIndex = ZIndex.Popups + 2
+searchIcon.Parent = searchFrame
+
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.new(1, -50, 1, 0)
+searchBox.Position = UDim2.new(0, 45, 0, 0)
+searchBox.BackgroundTransparency = 1
+searchBox.Text = ""
+searchBox.PlaceholderText = "Search scripts, authors, or tags..."
+searchBox.TextColor3 = themes[settings.theme].text
+searchBox.Font = Enum.Font.Gotham
+searchBox.TextSize = 13
+searchBox.TextXAlignment = Enum.TextXAlignment.Left
+searchBox.ZIndex = ZIndex.Popups + 2
+searchBox.Parent = searchFrame
+
+local builtinList = Instance.new("ScrollingFrame")
+builtinList.Size = UDim2.new(1, -20, 1, -120)
+builtinList.Position = UDim2.new(0, 10, 0, 110)
+builtinList.BackgroundTransparency = 1
+builtinList.ScrollBarThickness = 6
+builtinList.ZIndex = ZIndex.Popups + 1
+builtinList.Parent = builtinFrame
+
+-- Enhanced function to populate built-in scripts with search
+local function populateBuiltinScripts(searchTerm)
+    searchTerm = searchTerm or ""
+    searchTerm = searchTerm:lower()
+    
+    for _, child in pairs(builtinList:GetChildren()) do
+        if child:IsA("Frame") then
+            child:Destroy()
+        end
+    end
+    
+    local yPos = 0
+    for i, script in pairs(builtinScripts) do
+        local shouldShow = false
+        
+        if searchTerm == "" then
+            shouldShow = true
+        else
+            if script.name:lower():find(searchTerm) or 
+               script.author:lower():find(searchTerm) then
+                shouldShow = true
+            end
+            
+            if script.tags then
+                for _, tag in pairs(script.tags) do
+                    if tag:lower():find(searchTerm) then
+                        shouldShow = true
+                        break
+                    end
+                end
+            end
+        end
+        
+        if shouldShow then
+            local scriptFrame = Instance.new("Frame")
+            scriptFrame.Size = UDim2.new(1, -10, 0, 80)
+            scriptFrame.Position = UDim2.new(0, 5, 0, yPos)
+            scriptFrame.BackgroundColor3 = themes[settings.theme].secondary
+            scriptFrame.BorderSizePixel = 0
+            scriptFrame.ZIndex = ZIndex.Popups + 2
+            scriptFrame.Parent = builtinList
+            
+            local scriptFrameCorner = Instance.new("UICorner")
+            scriptFrameCorner.CornerRadius = UDim.new(0, 12)
+            scriptFrameCorner.Parent = scriptFrame
+            
+            local scriptFrameStroke = Instance.new("UIStroke")
+            scriptFrameStroke.Color = themes[settings.theme].accent
+            scriptFrameStroke.Thickness = 1
+            scriptFrameStroke.Transparency = 0.6
+            scriptFrameStroke.Parent = scriptFrame
+            
+            local scriptIcon = Instance.new("TextLabel")
+            scriptIcon.Size = UDim2.new(0, 35, 0, 35)
+            scriptIcon.Position = UDim2.new(0, 15, 0, 8)
+            scriptIcon.BackgroundTransparency = 1
+            scriptIcon.Text = "📝"
+            scriptIcon.TextColor3 = Color3.fromRGB(255, 193, 7)
+            scriptIcon.Font = Enum.Font.GothamBold
+            scriptIcon.TextSize = 20
+            scriptIcon.ZIndex = ZIndex.Popups + 3
+            scriptIcon.Parent = scriptFrame
+            
+            local scriptName = Instance.new("TextLabel")
+            scriptName.Size = UDim2.new(1, -140, 0, 30)
+            scriptName.Position = UDim2.new(0, 55, 0, 8)
+            scriptName.BackgroundTransparency = 1
+            scriptName.Text = script.name
+            scriptName.TextColor3 = themes[settings.theme].text
+            scriptName.Font = Enum.Font.GothamBold
+            scriptName.TextSize = 14
+            scriptName.TextXAlignment = Enum.TextXAlignment.Left
+            scriptName.ZIndex = ZIndex.Popups + 3
+            scriptName.Parent = scriptFrame
+            
+            local scriptAuthor = Instance.new("TextLabel")
+            scriptAuthor.Size = UDim2.new(1, -140, 0, 25)
+            scriptAuthor.Position = UDim2.new(0, 55, 0, 30)
+            scriptAuthor.BackgroundTransparency = 1
+            scriptAuthor.Text = "By: " .. script.author
+            scriptAuthor.TextColor3 = Color3.fromRGB(150, 150, 150)
+            scriptAuthor.Font = Enum.Font.Gotham
+            scriptAuthor.TextSize = 11
+            scriptAuthor.TextXAlignment = Enum.TextXAlignment.Left
+            scriptAuthor.ZIndex = ZIndex.Popups + 3
+            scriptAuthor.Parent = scriptFrame
+            
+            if script.tags then
+                local tagsText = table.concat(script.tags, ", ")
+                local scriptTags = Instance.new("TextLabel")
+                scriptTags.Size = UDim2.new(1, -140, 0, 18)
+                scriptTags.Position = UDim2.new(0, 55, 0, 50)
+                scriptTags.BackgroundTransparency = 1
+                scriptTags.Text = "Tags: " .. tagsText
+                scriptTags.TextColor3 = themes[settings.theme].accent
+                scriptTags.Font = Enum.Font.Gotham
+                scriptTags.TextSize = 9
+                scriptTags.TextXAlignment = Enum.TextXAlignment.Left
+                scriptTags.ZIndex = ZIndex.Popups + 3
+                scriptTags.Parent = scriptFrame
+            end
+            
+            local loadBtn = Instance.new("TextButton")
+            loadBtn.Size = UDim2.new(0, 80, 0, 70)
+            loadBtn.Position = UDim2.new(1, -90, 0, 5)
+            loadBtn.BackgroundColor3 = themes[settings.theme].accent
+            loadBtn.Text = "⬇️\nLoad"
+            loadBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+            loadBtn.Font = Enum.Font.GothamBold
+            loadBtn.TextSize = 11
+            loadBtn.ZIndex = ZIndex.Popups + 3
+            loadBtn.Parent = scriptFrame
+            
+            local loadBtnCorner = Instance.new("UICorner")
+            loadBtnCorner.CornerRadius = UDim.new(0, 10)
+            loadBtnCorner.Parent = loadBtn
+            
+            loadBtn.MouseButton1Click:Connect(function()
+                scriptBox.Text = script.code
+                builtinFrame.Visible = false
+                updateStatus("Loaded: " .. script.name)
+                updateLineNumbers()
+                applySyntaxHighlighting()
+            end)
+            
+            yPos = yPos + 90
+        end
+    end
+    
+    builtinList.CanvasSize = UDim2.new(0, 0, 0, yPos + 10)
+end
+
+-- Search functionality
+searchBox.Changed:Connect(function()
+    populateBuiltinScripts(searchBox.Text)
+end)
+
+-- Settings Window (Enhanced)
+local settingsFrame = Instance.new("Frame")
+settingsFrame.Size = UDim2.new(0, 400, 0, 500)
+settingsFrame.Position = UDim2.new(0.5, -200, 0.5, -250)
+settingsFrame.BackgroundColor3 = themes[settings.theme].main
+settingsFrame.BorderSizePixel = 0
+settingsFrame.Visible = false
+settingsFrame.Active = true
+settingsFrame.Draggable = true
+settingsFrame.ZIndex = ZIndex.Popups
+settingsFrame.Parent = gui
+
+local settingsFrameCorner = Instance.new("UICorner")
+settingsFrameCorner.CornerRadius = UDim.new(0, 20)
+settingsFrameCorner.Parent = settingsFrame
+
+local settingsFrameStroke = Instance.new("UIStroke")
+settingsFrameStroke.Color = themes[settings.theme].accent
+settingsFrameStroke.Thickness = 2
+settingsFrameStroke.Transparency = 0.2
+settingsFrameStroke.Parent = settingsFrame
+
+createRainbowEffect(settingsFrame)
+
+local settingsTitle = Instance.new("TextLabel")
+settingsTitle.Size = UDim2.new(1, 0, 0, 50)
+settingsTitle.BackgroundColor3 = themes[settings.theme].secondary
+settingsTitle.BorderSizePixel = 0
+settingsTitle.Text = "⚙️ Advanced Settings"
+settingsTitle.TextColor3 = themes[settings.theme].text
+settingsTitle.Font = Enum.Font.GothamBold
+settingsTitle.TextSize = 18
+settingsTitle.ZIndex = ZIndex.Popups + 1
+settingsTitle.Parent = settingsFrame
+
+local settingsTitleCorner = Instance.new("UICorner")
+settingsTitleCorner.CornerRadius = UDim.new(0, 20)
+settingsTitleCorner.Parent = settingsTitle
+
+local settingsCloseBtn = Instance.new("TextButton")
+settingsCloseBtn.Size = UDim2.new(0, 40, 0, 35)
+settingsCloseBtn.Position = UDim2.new(1, -45, 0, 8)
+settingsCloseBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+settingsCloseBtn.Text = "✕"
+settingsCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+settingsCloseBtn.Font = Enum.Font.GothamBold
+settingsCloseBtn.TextSize = 18
+settingsCloseBtn.ZIndex = ZIndex.Popups + 2
+settingsCloseBtn.Parent = settingsTitle
+
+local settingsCloseBtnCorner = Instance.new("UICorner")
+settingsCloseBtnCorner.CornerRadius = UDim.new(0, 10)
+settingsCloseBtnCorner.Parent = settingsCloseBtn
+
+-- Rainbow Lines Button
+local rainbowBtn = Instance.new("TextButton")
+rainbowBtn.Size = UDim2.new(0, 170, 0, 40)
+rainbowBtn.Position = UDim2.new(0, 20, 0, 70)
+rainbowBtn.BackgroundColor3 = themes[settings.theme].button
+rainbowBtn.Text = "🌈 Rainbow Lines"
+rainbowBtn.TextColor3 = themes[settings.theme].text
+rainbowBtn.Font = Enum.Font.GothamBold
+rainbowBtn.TextSize = 13
+rainbowBtn.ZIndex = ZIndex.Popups + 2
+rainbowBtn.Parent = settingsFrame
+
+local rainbowBtnCorner = Instance.new("UICorner")
+rainbowBtnCorner.CornerRadius = UDim.new(0, 10)
+rainbowBtnCorner.Parent = rainbowBtn
+
+-- Line Numbers Toggle
+local lineNumbersBtn = Instance.new("TextButton")
+lineNumbersBtn.Size = UDim2.new(0, 170, 0, 40)
+lineNumbersBtn.Position = UDim2.new(1, -190, 0, 70)
+lineNumbersBtn.BackgroundColor3 = themes[settings.theme].button
+lineNumbersBtn.Text = "📊 Line Numbers"
+lineNumbersBtn.TextColor3 = themes[settings.theme].text
+lineNumbersBtn.Font = Enum.Font.GothamBold
+lineNumbersBtn.TextSize = 13
+lineNumbersBtn.ZIndex = ZIndex.Popups + 2
+lineNumbersBtn.Parent = settingsFrame
+
+local lineNumbersBtnCorner = Instance.new("UICorner")
+lineNumbersBtnCorner.CornerRadius = UDim.new(0, 10)
+lineNumbersBtnCorner.Parent = lineNumbersBtn
+
+-- Theme selection
+local themeLabel = Instance.new("TextLabel")
+themeLabel.Size = UDim2.new(1, -20, 0, 30)
+themeLabel.Position = UDim2.new(0, 10, 0, 125)
+themeLabel.BackgroundTransparency = 1
+themeLabel.Text = "Theme Selection:"
+themeLabel.TextColor3 = themes[settings.theme].text
+themeLabel.Font = Enum.Font.GothamBold
+themeLabel.TextSize = 14
+themeLabel.TextXAlignment = Enum.TextXAlignment.Left
+themeLabel.ZIndex = ZIndex.Popups + 2
+themeLabel.Parent = settingsFrame
+
+local function createThemeButton(themeName, xPos, color)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 100, 0, 40)
+    btn.Position = UDim2.new(0, xPos, 0, 160)
+    btn.BackgroundColor3 = color
+    btn.Text = themeName
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 12
+    btn.ZIndex = ZIndex.Popups + 2
+    btn.Parent = settingsFrame
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = btn
+    
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = themes[settings.theme].accent
+    stroke.Thickness = 1
+    stroke.Transparency = 0.5
+    stroke.Parent = btn
+    
+    return btn
+end
+
+local xenoBtn = createThemeButton("Xeno", 20, Color3.fromRGB(0, 162, 255))
+local grayBtn = createThemeButton("Gray", 130, Color3.fromRGB(128, 128, 128))
+local darkBtn = createThemeButton("Dark", 240, Color3.fromRGB(138, 43, 226))
+
+-- Background name label
+local backgroundNameLabel = Instance.new("TextLabel")
+backgroundNameLabel.Size = UDim2.new(1, -20, 0, 25)
+backgroundNameLabel.Position = UDim2.new(0, 10, 0, 215)
+backgroundNameLabel.BackgroundTransparency = 1
+backgroundNameLabel.Text = "Background Name:"
+backgroundNameLabel.TextColor3 = themes[settings.theme].text
+backgroundNameLabel.Font = Enum.Font.GothamBold
+backgroundNameLabel.TextSize = 13
+backgroundNameLabel.TextXAlignment = Enum.TextXAlignment.Left
+backgroundNameLabel.ZIndex = ZIndex.Popups + 2
+backgroundNameLabel.Parent = settingsFrame
+
+local backgroundNameBox = Instance.new("TextBox")
+backgroundNameBox.Size = UDim2.new(1, -20, 0, 35)
+backgroundNameBox.Position = UDim2.new(0, 10, 0, 245)
+backgroundNameBox.BackgroundColor3 = themes[settings.theme].secondary
+backgroundNameBox.Text = settings.backgroundName or ""
+backgroundNameBox.TextColor3 = themes[settings.theme].text
+backgroundNameBox.Font = Enum.Font.Gotham
+backgroundNameBox.TextSize = 12
+backgroundNameBox.PlaceholderText = "Enter background name..."
+backgroundNameBox.ZIndex = ZIndex.Popups + 2
+backgroundNameBox.Parent = settingsFrame
+
+local backgroundNameBoxCorner = Instance.new("UICorner")
+backgroundNameBoxCorner.CornerRadius = UDim.new(0, 10)
+backgroundNameBoxCorner.Parent = backgroundNameBox
+
+-- Background settings
+local backgroundLabel = Instance.new("TextLabel")
+backgroundLabel.Size = UDim2.new(1, -20, 0, 25)
+backgroundLabel.Position = UDim2.new(0, 10, 0, 290)
+backgroundLabel.BackgroundTransparency = 1
+backgroundLabel.Text = "Background - rbxassetid://:"
+backgroundLabel.TextColor3 = themes[settings.theme].text
+backgroundLabel.Font = Enum.Font.GothamBold
+backgroundLabel.TextSize = 13
+backgroundLabel.TextXAlignment = Enum.TextXAlignment.Left
+backgroundLabel.ZIndex = ZIndex.Popups + 2
+backgroundLabel.Parent = settingsFrame
+
+local backgroundBox = Instance.new("TextBox")
+backgroundBox.Size = UDim2.new(1, -130, 0, 35)
+backgroundBox.Position = UDim2.new(0, 10, 0, 320)
+backgroundBox.BackgroundColor3 = themes[settings.theme].secondary
+backgroundBox.Text = settings.backgroundId
+backgroundBox.TextColor3 = themes[settings.theme].text
+backgroundBox.Font = Enum.Font.Gotham
+backgroundBox.TextSize = 12
+backgroundBox.PlaceholderText = "Enter Asset ID..."
+backgroundBox.ZIndex = ZIndex.Popups + 2
+backgroundBox.Parent = settingsFrame
+
+local backgroundBoxCorner = Instance.new("UICorner")
+backgroundBoxCorner.CornerRadius = UDim.new(0, 10)
+backgroundBoxCorner.Parent = backgroundBox
+
+local saveBgBtn = Instance.new("TextButton")
+saveBgBtn.Size = UDim2.new(0, 110, 0, 35)
+saveBgBtn.Position = UDim2.new(1, -120, 0, 320)
+saveBgBtn.BackgroundColor3 = themes[settings.theme].accent
+saveBgBtn.Text = "Save Background"
+saveBgBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+saveBgBtn.Font = Enum.Font.GothamBold
+saveBgBtn.TextSize = 11
+saveBgBtn.ZIndex = ZIndex.Popups + 2
+saveBgBtn.Parent = settingsFrame
+
+local saveBgBtnCorner = Instance.new("UICorner")
+saveBgBtnCorner.CornerRadius = UDim.new(0, 10)
+saveBgBtnCorner.Parent = saveBgBtn
+
+-- Changelogs Window
+local changelogsFrame = Instance.new("Frame")
+changelogsFrame.Size = UDim2.new(0, 450, 0, 400)
+changelogsFrame.Position = UDim2.new(0.5, -225, 0.5, -200)
+changelogsFrame.BackgroundColor3 = themes[settings.theme].main
+changelogsFrame.BorderSizePixel = 0
+changelogsFrame.Visible = false
+changelogsFrame.Active = true
+changelogsFrame.Draggable = true
+changelogsFrame.ZIndex = ZIndex.Popups
+changelogsFrame.Parent = gui
+
+local changelogsFrameCorner = Instance.new("UICorner")
+changelogsFrameCorner.CornerRadius = UDim.new(0, 20)
+changelogsFrameCorner.Parent = changelogsFrame
+
+local changelogsFrameStroke = Instance.new("UIStroke")
+changelogsFrameStroke.Color = Color3.fromRGB(255, 140, 0)
+changelogsFrameStroke.Thickness = 2
+changelogsFrameStroke.Transparency = 0.2
+changelogsFrameStroke.Parent = changelogsFrame
+
+createRainbowEffect(changelogsFrame)
+
+local changelogsTitle = Instance.new("TextLabel")
+changelogsTitle.Size = UDim2.new(1, 0, 0, 50)
+changelogsTitle.BackgroundColor3 = Color3.fromRGB(255, 140, 0)
+changelogsTitle.BorderSizePixel = 0
+changelogsTitle.Text = "📝 Changelogs v4.0"
+changelogsTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+changelogsTitle.Font = Enum.Font.GothamBold
+changelogsTitle.TextSize = 18
+changelogsTitle.ZIndex = ZIndex.Popups + 1
+changelogsTitle.Parent = changelogsFrame
+
+local changelogsTitleCorner = Instance.new("UICorner")
+changelogsTitleCorner.CornerRadius = UDim.new(0, 20)
+changelogsTitleCorner.Parent = changelogsTitle
+
+local changelogsCloseBtn = Instance.new("TextButton")
+changelogsCloseBtn.Size = UDim2.new(0, 40, 0, 35)
+changelogsCloseBtn.Position = UDim2.new(1, -45, 0, 8)
+changelogsCloseBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+changelogsCloseBtn.Text = "✕"
+changelogsCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+changelogsCloseBtn.Font = Enum.Font.GothamBold
+changelogsCloseBtn.TextSize = 18
+changelogsCloseBtn.ZIndex = ZIndex.Popups + 2
+changelogsCloseBtn.Parent = changelogsTitle
+
+local changelogsCloseBtnCorner = Instance.new("UICorner")
+changelogsCloseBtnCorner.CornerRadius = UDim.new(0, 10)
+changelogsCloseBtnCorner.Parent = changelogsCloseBtn
+
+local changelogsContent = Instance.new("TextLabel")
+changelogsContent.Size = UDim2.new(1, -20, 1, -65)
+changelogsContent.Position = UDim2.new(0, 10, 0, 55)
+changelogsContent.BackgroundColor3 = themes[settings.theme].editor
+changelogsContent.Text = "📋 Samurai Executor v4.0 - Complete Revamp\n\n✅ Added:\n• Enhanced AI system with smart responses\n• Changelogs window for update tracking\n• Advanced settings panel\n• Colorful text options (6 colors)\n• Visible custom backgrounds\n• Background saving system\n• Improved AI commands\n• Better mobile optimization\n• Modern Xeno-style theme\n• Line numbers system\n• Syntax highlighting\n• Rainbow border effects\n• Enhanced search functionality\n\n🔧 Fixed:\n• All UI positioning issues\n• Background visibility problems\n• Settings persistence\n• Mobile touch responsiveness\n• Z-Index layering\n• Button functionality\n\n🎨 Improved:\n• Modern glassmorphism design\n• Smooth animations and tweens\n• Better color themes\n• Enhanced script generation\n• Professional layout\n\n💬 AI Features:\n• Smart script generation\n• Learning assistance\n• Custom script creation\n• Interactive chat system"
+changelogsContent.TextColor3 = themes[settings.theme].text
+changelogsContent.Font = Enum.Font.Gotham
+changelogsContent.TextSize = 11
+changelogsContent.TextWrapped = true
+changelogsContent.TextYAlignment = Enum.TextYAlignment.Top
+changelogsContent.ZIndex = ZIndex.Popups + 2
+changelogsContent.Parent = changelogsFrame
+
+local changelogsContentCorner = Instance.new("UICorner")
+changelogsContentCorner.CornerRadius = UDim.new(0, 15)
+changelogsContentCorner.Parent = changelogsContent
+
+-- Scripts Window (Enhanced)
+local scriptsFrame = Instance.new("Frame")
+scriptsFrame.Size = UDim2.new(0, 450, 0, 400)
+scriptsFrame.Position = UDim2.new(0.5, -225, 0.5, -200)
+scriptsFrame.BackgroundColor3 = themes[settings.theme].main
+scriptsFrame.BorderSizePixel = 0
+scriptsFrame.Visible = false
+scriptsFrame.Active = true
+scriptsFrame.Draggable = true
+scriptsFrame.ZIndex = ZIndex.Popups
+scriptsFrame.Parent = gui
+
+local scriptsFrameCorner = Instance.new("UICorner")
+scriptsFrameCorner.CornerRadius = UDim.new(0, 20)
+scriptsFrameCorner.Parent = scriptsFrame
+
+local scriptsFrameStroke = Instance.new("UIStroke")
+scriptsFrameStroke.Color = themes[settings.theme].accent
+scriptsFrameStroke.Thickness = 2
+scriptsFrameStroke.Transparency = 0.2
+scriptsFrameStroke.Parent = scriptsFrame
+
+createRainbowEffect(scriptsFrame)
+
+local scriptsTitle = Instance.new("TextLabel")
+scriptsTitle.Size = UDim2.new(1, 0, 0, 50)
+scriptsTitle.BackgroundColor3 = themes[settings.theme].secondary
+scriptsTitle.BorderSizePixel = 0
+scriptsTitle.Text = "📁 Saved Scripts Library"
+scriptsTitle.TextColor3 = themes[settings.theme].text
+scriptsTitle.Font = Enum.Font.GothamBold
+scriptsTitle.TextSize = 18
+scriptsTitle.ZIndex = ZIndex.Popups + 1
+scriptsTitle.Parent = scriptsFrame
+
+local scriptsTitleCorner = Instance.new("UICorner")
+scriptsTitleCorner.CornerRadius = UDim.new(0, 20)
+scriptsTitleCorner.Parent = scriptsTitle
+
+local scriptsCloseBtn = Instance.new("TextButton")
+scriptsCloseBtn.Size = UDim2.new(0, 40, 0, 35)
+scriptsCloseBtn.Position = UDim2.new(1, -45, 0, 8)
+scriptsCloseBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+scriptsCloseBtn.Text = "✕"
+scriptsCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+scriptsCloseBtn.Font = Enum.Font.GothamBold
+scriptsCloseBtn.TextSize = 18
+scriptsCloseBtn.ZIndex = ZIndex.Popups + 2
+scriptsCloseBtn.Parent = scriptsTitle
+
+local scriptsCloseBtnCorner = Instance.new("UICorner")
+scriptsCloseBtnCorner.CornerRadius = UDim.new(0, 10)
+scriptsCloseBtnCorner.Parent = scriptsCloseBtn
+
+local savedList = Instance.new("ScrollingFrame")
+savedList.Size = UDim2.new(1, -20, 1, -65)
+savedList.Position = UDim2.new(0, 10, 0, 55)
+savedList.BackgroundTransparency = 1
+savedList.ScrollBarThickness = 6
+savedList.ZIndex = ZIndex.Popups + 1
+savedList.Parent = scriptsFrame
+
+-- Credits Window (Enhanced)
+local creditsFrame = Instance.new("Frame")
+creditsFrame.Size = UDim2.new(0, 400, 0, 300)
+creditsFrame.Position = UDim2.new(0.5, -200, 0.5, -150)
+creditsFrame.BackgroundColor3 = themes[settings.theme].main
+creditsFrame.BorderSizePixel = 0
+creditsFrame.Visible = false
+creditsFrame.Active = true
+creditsFrame.Draggable = true
+creditsFrame.ZIndex = ZIndex.Popups
+creditsFrame.Parent = gui
+
+local creditsFrameCorner = Instance.new("UICorner")
+creditsFrameCorner.CornerRadius = UDim.new(0, 20)
+creditsFrameCorner.Parent = creditsFrame
+
+local creditsFrameStroke = Instance.new("UIStroke")
+creditsFrameStroke.Color = Color3.fromRGB(255, 193, 7)
+creditsFrameStroke.Thickness = 2
+creditsFrameStroke.Transparency = 0.2
+creditsFrameStroke.Parent = creditsFrame
+
+createRainbowEffect(creditsFrame)
+
+local creditsTitle = Instance.new("TextLabel")
+creditsTitle.Size = UDim2.new(1, 0, 0, 50)
+creditsTitle.BackgroundColor3 = themes[settings.theme].secondary
+creditsTitle.BorderSizePixel = 0
+creditsTitle.Text = "👑 Credits & Information"
+creditsTitle.TextColor3 = themes[settings.theme].text
+creditsTitle.Font = Enum.Font.GothamBold
+creditsTitle.TextSize = 18
+creditsTitle.ZIndex = ZIndex.Popups + 1
+creditsTitle.Parent = creditsFrame
+
+local creditsTitleCorner = Instance.new("UICorner")
+creditsTitleCorner.CornerRadius = UDim.new(0, 20)
+creditsTitleCorner.Parent = creditsTitle
+
+local creditsCloseBtn = Instance.new("TextButton")
+creditsCloseBtn.Size = UDim2.new(0, 40, 0, 35)
+creditsCloseBtn.Position = UDim2.new(1, -45, 0, 8)
+creditsCloseBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+creditsCloseBtn.Text = "✕"
+creditsCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+creditsCloseBtn.Font = Enum.Font.GothamBold
+creditsCloseBtn.TextSize = 18
+creditsCloseBtn.ZIndex = ZIndex.Popups + 2
+creditsCloseBtn.Parent = creditsTitle
+
+local creditsCloseBtnCorner = Instance.new("UICorner")
+creditsCloseBtnCorner.CornerRadius = UDim.new(0, 10)
+creditsCloseBtnCorner.Parent = creditsCloseBtn
+
+local creditsContent = Instance.new("TextLabel")
+creditsContent.Size = UDim2.new(1, -20, 1, -65)
+creditsContent.Position = UDim2.new(0, 10, 0, 55)
+creditsContent.BackgroundColor3 = themes[settings.theme].editor
+creditsContent.Text = "🚀 Samurai Executor v4.0 - Complete Revamp\n\n👑 Owner: revborn\n🛠 Developer: Samurai Team\n🎨 UI Design: Enhanced Xeno-Style with Line Numbers\n🤖 AI Integration: Advanced ChatGPT-style\n🌈 Rainbow Effects: Dynamic Border Effects\n📊 Line Numbers: 1-10000+ Support\n🎯 Syntax Highlighting: Multi-color System\n\n⭐ New Features:\n• Advanced Line Number System\n• Enhanced Syntax Highlighting\n• Improved Search Functionality\n• Better Mobile Interface\n• Custom Background Support\n• Rainbow Border Effects\n• Draggable Windows\n• Modern Glassmorphism Design\n\n💬 Discord: discord.gg/BEvGWKK4\n📧 Contact: samurai@executor.dev"
+creditsContent.TextColor3 = themes[settings.theme].text
+creditsContent.Font = Enum.Font.Gotham
+creditsContent.TextSize = 12
+creditsContent.TextWrapped = true
+creditsContent.TextYAlignment = Enum.TextYAlignment.Top
+creditsContent.ZIndex = ZIndex.Popups + 2
+creditsContent.Parent = creditsFrame
+
+local creditsContentCorner = Instance.new("UICorner")
+creditsContentCorner.CornerRadius = UDim.new(0, 15)
+creditsContentCorner.Parent = creditsContent
+
+-- Save Dialog (Enhanced)
+local saveDialog = Instance.new("Frame")
+saveDialog.Size = UDim2.new(0, 350, 0, 200)
+saveDialog.Position = UDim2.new(0.5, -175, 0.5, -100)
+saveDialog.BackgroundColor3 = themes[settings.theme].main
+saveDialog.BorderSizePixel = 0
+saveDialog.Visible = false
+saveDialog.Active = true
+saveDialog.Draggable = true
+saveDialog.ZIndex = ZIndex.TopMost
+saveDialog.Parent = gui
+
+local saveDialogCorner = Instance.new("UICorner")
+saveDialogCorner.CornerRadius = UDim.new(0, 20)
+saveDialogCorner.Parent = saveDialog
+
+local saveDialogStroke = Instance.new("UIStroke")
+saveDialogStroke.Color = themes[settings.theme].accent
+saveDialogStroke.Thickness = 2
+saveDialogStroke.Transparency = 0.2
+saveDialogStroke.Parent = saveDialog
+
+createRainbowEffect(saveDialog)
+
+local saveDialogTitle = Instance.new("TextLabel")
+saveDialogTitle.Size = UDim2.new(1, 0, 0, 50)
+saveDialogTitle.BackgroundColor3 = themes[settings.theme].secondary
+saveDialogTitle.Text = "💾 Save Script to Library"
+saveDialogTitle.TextColor3 = themes[settings.theme].text
+saveDialogTitle.Font = Enum.Font.GothamBold
+saveDialogTitle.TextSize = 18
+saveDialogTitle.ZIndex = ZIndex.TopMost + 1
+saveDialogTitle.Parent = saveDialog
+
+local saveDialogTitleCorner = Instance.new("UICorner")
+saveDialogTitleCorner.CornerRadius = UDim.new(0, 20)
+saveDialogTitleCorner.Parent = saveDialogTitle
+
+local nameInput = Instance.new("TextBox")
+nameInput.Size = UDim2.new(1, -40, 0, 40)
+nameInput.Position = UDim2.new(0, 20, 0, 80)
+nameInput.BackgroundColor3 = themes[settings.theme].secondary
+nameInput.Text = ""
+nameInput.PlaceholderText = "Enter script name..."
+nameInput.TextColor3 = themes[settings.theme].text
+nameInput.Font = Enum.Font.Gotham
+nameInput.TextSize = 13
+nameInput.ZIndex = ZIndex.TopMost + 1
+nameInput.Parent = saveDialog
+
+local nameInputCorner = Instance.new("UICorner")
+nameInputCorner.CornerRadius = UDim.new(0, 10)
+nameInputCorner.Parent = nameInput
+
+local saveConfirmBtn = Instance.new("TextButton")
+saveConfirmBtn.Size = UDim2.new(0, 140, 0, 40)
+saveConfirmBtn.Position = UDim2.new(0, 20, 0, 140)
+saveConfirmBtn.BackgroundColor3 = Color3.fromRGB(46, 204, 113)
+saveConfirmBtn.Text = "💾 Save Script"
+saveConfirmBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+saveConfirmBtn.Font = Enum.Font.GothamBold
+saveConfirmBtn.TextSize = 13
+saveConfirmBtn.ZIndex = ZIndex.TopMost + 1
+saveConfirmBtn.Parent = saveDialog
+
+local saveConfirmBtnCorner = Instance.new("UICorner")
+saveConfirmBtnCorner.CornerRadius = UDim.new(0, 10)
+saveConfirmBtnCorner.Parent = saveConfirmBtn
+
+local saveCancelBtn = Instance.new("TextButton")
+saveCancelBtn.Size = UDim2.new(0, 140, 0, 40)
+saveCancelBtn.Position = UDim2.new(1, -160, 0, 140)
+saveCancelBtn.BackgroundColor3 = Color3.fromRGB(75, 75, 75)
+saveCancelBtn.Text = "✕ Cancel"
+saveCancelBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+saveCancelBtn.Font = Enum.Font.GothamBold
+saveCancelBtn.TextSize = 13
+saveCancelBtn.ZIndex = ZIndex.TopMost + 1
+saveCancelBtn.Parent = saveDialog
+
+local saveCancelBtnCorner = Instance.new("UICorner")
+saveCancelBtnCorner.CornerRadius = UDim.new(0, 10)
+saveCancelBtnCorner.Parent = saveCancelBtn
+
+-- Storage functions
+local savedScripts = {}
+
+local function saveScriptsPermanently()
+    pcall(function()
+        if writefile then
+            local scriptsData = HttpService:JSONEncode(savedScripts)
+            writefile(STORAGE_KEY .. ".json", scriptsData)
+        end
+    end)
+end
+
+local function loadSavedScripts()
+    pcall(function()
+        if isfile and readfile and isfile(STORAGE_KEY .. ".json") then
+            local scriptsData = readfile(STORAGE_KEY .. ".json")
+            savedScripts = HttpService:JSONDecode(scriptsData)
+        end
+    end)
+end
+
+local function saveSettings()
+    pcall(function()
+        if writefile then
+            local settingsData = HttpService:JSONEncode(settings)
+            writefile(SETTINGS_KEY .. ".json", settingsData)
+        end
+    end)
+end
+
+local function loadSettings()
+    pcall(function()
+        if isfile and readfile and isfile(SETTINGS_KEY .. ".json") then
+            local settingsData = readfile(SETTINGS_KEY .. ".json")
+            settings = HttpService:JSONDecode(settingsData)
+        end
+    end)
+end
+
+-- Function to execute script (Enhanced)
+local function executeScript(code)
+    updateStatus("Executing script...")
+    statusLabel.TextColor3 = Color3.fromRGB(255, 255, 0)
+    
+    spawn(function()
+        local success, result = pcall(function()
+            local func, err = loadstring(code)
+            if func then
+                return func()
+            else
+                error("Syntax Error: " .. tostring(err))
+            end
+        end)
+        
+        if success then
+            updateStatus("Script executed successfully!")
+            statusLabel.TextColor3 = themes[settings.theme].green
+            print("Samurai Executor: Script executed successfully!")
+        else
+            updateStatus("Execution failed!")
+            statusLabel.TextColor3 = Color3.fromRGB(255, 71, 87)
+            warn("Samurai Executor Error:", result)
+        end
+        
+        wait(3)
+        updateStatus("Ready")
+        statusLabel.TextColor3 = themes[settings.theme].green
+    end)
+end
+
+-- Function to apply theme (Enhanced)
+local function applyTheme(newTheme)
+    settings.theme = newTheme
+    local theme = themes[newTheme]
+    
+    frame.BackgroundColor3 = theme.main
+    sidebar.BackgroundColor3 = theme.sidebar
+    sidebarFix.BackgroundColor3 = theme.sidebar
+    titleBar.BackgroundColor3 = theme.secondary
+    titleFix.BackgroundColor3 = theme.secondary
+    bottomTab.BackgroundColor3 = theme.secondary
+    lineNumbersFrame.BackgroundColor3 = theme.secondary
+    editorContainer.BackgroundColor3 = theme.editor
+    
+    title.TextColor3 = theme.text
+    scriptBox.TextColor3 = theme.text
+    
+    if not rainbowEnabled then
+        frameBorder.Color = theme.accent
+        activateStroke.Color = theme.accent
+        editorStroke.Color = theme.accent
+        separator.BackgroundColor3 = theme.accent
+    end
+    
+    statusLabel.TextColor3 = theme.green
+    
+    for _, child in pairs(lineNumbersScroll:GetChildren()) do
+        if child:IsA("TextLabel") then
+            child.TextColor3 = theme.lineNumbers
+        end
+    end
+    
+    saveSettings()
+    updateStatus("Theme applied: " .. newTheme)
+end
+
+-- Function to apply background (Enhanced)
+local function applyBackground()
+    if settings.backgroundId and settings.backgroundId ~= "" then
+        backgroundImage.Image = "rbxassetid://" .. settings.backgroundId
+        backgroundImage.ImageTransparency = 0.3
+        updateStatus("Background applied successfully")
+    else
+        backgroundImage.Image = ""
+        updateStatus("Background cleared")
+    end
+end
+
+-- Function to toggle line numbers (Enhanced)
+local function toggleLineNumbers()
+    settings.lineNumbers = not settings.lineNumbers
+    lineNumbersFrame.Visible = settings.lineNumbers
+    
+    if settings.lineNumbers then
+        scriptFrame.Size = UDim2.new(1, -65, 1, -15)
+        scriptFrame.Position = UDim2.new(0, 65, 0, 10)
+        lineNumbersBtn.Text = "📊 Hide Lines"
+        lineNumbersBtn.BackgroundColor3 = themes[settings.theme].green
+        updateLineNumbers()
+    else
+        scriptFrame.Size = UDim2.new(1, -10, 1, -15)
+        scriptFrame.Position = UDim2.new(0, 5, 0, 10)
+        lineNumbersBtn.Text = "📊 Show Lines"
+        lineNumbersBtn.BackgroundColor3 = themes[settings.theme].button
+    end
+    
+    saveSettings()
+end
+
+-- Function to toggle rainbow effect (Enhanced)
+local function toggleRainbowEffect()
+    rainbowEnabled = not rainbowEnabled
+    
+    if rainbowEnabled then
+        updateStatus("Rainbow effects enabled!")
+        rainbowBtn.Text = "🌈 Rainbow ON"
+        rainbowBtn.BackgroundColor3 = Color3.fromRGB(255, 100, 255)
+    else
+        updateStatus("Rainbow effects disabled")
+        rainbowBtn.Text = "🌈 Rainbow Lines"
+        rainbowBtn.BackgroundColor3 = themes[settings.theme].button
+        
+        for obj, connection in pairs(rainbowConnections) do
+            if obj and obj:FindFirstChild("UIStroke") then
+                obj.UIStroke.Color = themes[settings.theme].accent
+            end
+        end
+    end
+end
+
+-- Function to populate saved scripts (Enhanced)
+local function populateSavedScripts()
+    for _, child in pairs(savedList:GetChildren()) do
+        if child:IsA("Frame") then
+            child:Destroy()
+        end
+    end
+    
+    local yPos = 0
+    for i, script in pairs(savedScripts) do
+        local scriptFrame = Instance.new("Frame")
+        scriptFrame.Size = UDim2.new(1, -10, 0, 90)
+        scriptFrame.Position = UDim2.new(0, 5, 0, yPos)
+        scriptFrame.BackgroundColor3 = themes[settings.theme].secondary
+        scriptFrame.BorderSizePixel = 0
+        scriptFrame.ZIndex = ZIndex.Popups + 2
+        scriptFrame.Parent = savedList
+        
+        local scriptFrameCorner = Instance.new("UICorner")
+        scriptFrameCorner.CornerRadius = UDim.new(0, 12)
+        scriptFrameCorner.Parent = scriptFrame
+        
+        local scriptFrameStroke = Instance.new("UIStroke")
+        scriptFrameStroke.Color = themes[settings.theme].accent
+        scriptFrameStroke.Thickness = 1
+        scriptFrameStroke.Transparency = 0.6
+        scriptFrameStroke.Parent = scriptFrame
+        
+        local scriptIcon = Instance.new("TextLabel")
+        scriptIcon.Size = UDim2.new(0, 35, 0, 35)
+        scriptIcon.Position = UDim2.new(0, 15, 0, 8)
+        scriptIcon.BackgroundTransparency = 1
+        scriptIcon.Text = "📄"
+        scriptIcon.TextColor3 = themes[settings.theme].accent
+        scriptIcon.Font = Enum.Font.GothamBold
+        scriptIcon.TextSize = 20
+        scriptIcon.ZIndex = ZIndex.Popups + 3
+        scriptIcon.Parent = scriptFrame
+        
+        local scriptName = Instance.new("TextLabel")
+        scriptName.Size = UDim2.new(1, -180, 0, 30)
+        scriptName.Position = UDim2.new(0, 55, 0, 8)
+        scriptName.BackgroundTransparency = 1
+        scriptName.Text = script.name
+        scriptName.TextColor3 = themes[settings.theme].text
+        scriptName.Font = Enum.Font.GothamBold
+        scriptName.TextSize = 14
+        scriptName.TextXAlignment = Enum.TextXAlignment.Left
+        scriptName.ZIndex = ZIndex.Popups + 3
+        scriptName.Parent = scriptFrame
+        
+        local scriptAuthor = Instance.new("TextLabel")
+        scriptAuthor.Size = UDim2.new(1, -180, 0, 25)
+        scriptAuthor.Position = UDim2.new(0, 55, 0, 30)
+        scriptAuthor.BackgroundTransparency = 1
+        scriptAuthor.Text = "By: " .. script.author
+        scriptAuthor.TextColor3 = Color3.fromRGB(150, 150, 150)
+        scriptAuthor.Font = Enum.Font.Gotham
+        scriptAuthor.TextSize = 11
+        scriptAuthor.TextXAlignment = Enum.TextXAlignment.Left
+        scriptAuthor.ZIndex = ZIndex.Popups + 3
+        scriptAuthor.Parent = scriptFrame
+        
+        local scriptDate = Instance.new("TextLabel")
+        scriptDate.Size = UDim2.new(1, -180, 0, 20)
+        scriptDate.Position = UDim2.new(0, 55, 0, 50)
+        scriptDate.BackgroundTransparency = 1
+        scriptDate.Text = "Saved: " .. (script.date or "Unknown")
+        scriptDate.TextColor3 = Color3.fromRGB(100, 100, 100)
+        scriptDate.Font = Enum.Font.Gotham
+        scriptDate.TextSize = 9
+        scriptDate.TextXAlignment = Enum.TextXAlignment.Left
+        scriptDate.ZIndex = ZIndex.Popups + 3
+        scriptDate.Parent = scriptFrame
+        
+        local loadBtn = Instance.new("TextButton")
+        loadBtn.Size = UDim2.new(0, 70, 0, 35)
+        loadBtn.Position = UDim2.new(1, -150, 0, 10)
+        loadBtn.BackgroundColor3 = Color3.fromRGB(46, 204, 113)
+        loadBtn.Text = "⬇️\nLoad"
+        loadBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        loadBtn.Font = Enum.Font.GothamBold
+        loadBtn.TextSize = 10
+        loadBtn.ZIndex = ZIndex.Popups + 3
+        loadBtn.Parent = scriptFrame
+        
+        local loadBtnCorner = Instance.new("UICorner")
+        loadBtnCorner.CornerRadius = UDim.new(0, 10)
+        loadBtnCorner.Parent = loadBtn
+        
+        local deleteBtn = Instance.new("TextButton")
+        deleteBtn.Size = UDim2.new(0, 70, 0, 35)
+        deleteBtn.Position = UDim2.new(1, -75, 0, 50)
+        deleteBtn.BackgroundColor3 = Color3.fromRGB(255, 71, 87)
+        deleteBtn.Text = "🗑️\nDelete"
+        deleteBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        deleteBtn.Font = Enum.Font.GothamBold
+        deleteBtn.TextSize = 10
+        deleteBtn.ZIndex = ZIndex.Popups + 3
+        deleteBtn.Parent = scriptFrame
+        
+        local deleteBtnCorner = Instance.new("UICorner")
+        deleteBtnCorner.CornerRadius = UDim.new(0, 10)
+        deleteBtnCorner.Parent = deleteBtn
+        
+        loadBtn.MouseButton1Click:Connect(function()
+            scriptBox.Text = script.code
+            scriptsFrame.Visible = false
+            updateStatus("Loaded: " .. script.name)
+            updateLineNumbers()
+            applySyntaxHighlighting()
+        end)
+        
+        deleteBtn.MouseButton1Click:Connect(function()
+            table.remove(savedScripts, i)
+            saveScriptsPermanently()
+            populateSavedScripts()
+            updateStatus("Deleted: " .. script.name)
+        end)
+        
+        yPos = yPos + 100
+    end
+    
+    savedList.CanvasSize = UDim2.new(0, 0, 0, yPos + 10)
+end
+
+-- Event Connections (Enhanced with animations)
+activateBtn.MouseButton1Click:Connect(function()
+    frame.Visible = not frame.Visible
+    
+    if frame.Visible then
+        updateStatus("Interface opened")
+        updateLineNumbers()
+        applySyntaxHighlighting()
+        
+        -- Smooth opening animation
+        frame.Size = UDim2.new(0, 0, 0, 0)
+        frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+        local openTween = TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Back), {
+            Size = UDim2.new(0, 650, 0, 450),
+            Position = UDim2.new(0.5, -325, 0.5, -225)
+        })
+        openTween:Play()
+        
+        activateStroke.Color = themes[settings.theme].green
+    else
+        activateStroke.Color = themes[settings.theme].accent
+        
+        -- Close all sub-windows
+        aiChatFrame.Visible = false
+        aiCommandsFrame.Visible = false
+        builtinFrame.Visible = false
+        scriptsFrame.Visible = false
+        settingsFrame.Visible = false
+        creditsFrame.Visible = false
+        changelogsFrame.Visible = false
+        saveDialog.Visible = false
+    end
+end)
+
+aiBtn.MouseButton1Click:Connect(function()
+    aiCommandsFrame.Visible = not aiCommandsFrame.Visible
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    frame.Visible = false
+    activateStroke.Color = themes[settings.theme].accent
+    
+    -- Close all sub-windows
+    aiChatFrame.Visible = false
+    aiCommandsFrame.Visible = false
+    builtinFrame.Visible = false
+    scriptsFrame.Visible = false
+    settingsFrame.Visible = false
+    creditsFrame.Visible = false
+    changelogsFrame.Visible = false
+    saveDialog.Visible = false
+end)
+
+runBtn.MouseButton1Click:Connect(function()
+    executeScript(scriptBox.Text)
+    
+    -- Button animation
+    local originalColor = runBtn.BackgroundColor3
+    runBtn.BackgroundColor3 = Color3.fromRGB(60, 255, 140)
+    wait(0.1)
+    runBtn.BackgroundColor3 = originalColor
+end)
+
+clearBtn.MouseButton1Click:Connect(function()
+    scriptBox.Text = "-- ⚔️ Samurai Executor v4.0!\nprint(\"Hello World from Samurai!\")"
+    updateStatus("Script cleared")
+    updateLineNumbers()
+    applySyntaxHighlighting()
+    
+    -- Button animation
+    local originalColor = clearBtn.BackgroundColor3
+    clearBtn.BackgroundColor3 = Color3.fromRGB(255, 100, 120)
+    wait(0.1)
+    clearBtn.BackgroundColor3 = originalColor
+end)
+
+scriptsBtn.MouseButton1Click:Connect(function()
+    scriptsFrame.Visible = true
+    populateSavedScripts()
+end)
+
+saveBtn.MouseButton1Click:Connect(function()
+    if scriptBox.Text:gsub("%s", "") == "" or scriptBox.Text == "-- ⚔️ Samurai Executor v4.0!\nprint(\"Hello World from Samurai!\")" then
+        updateStatus("Nothing to save")
+        return
+    end
+    saveDialog.Visible = true
+    nameInput.Text = ""
+end)
+
+builtinBtn.MouseButton1Click:Connect(function()
+    builtinFrame.Visible = true
+    populateBuiltinScripts()
+end)
+
+aiSidebarBtn.MouseButton1Click:Connect(function()
+    aiChatFrame.Visible = not aiChatFrame.Visible
+    if aiChatFrame.Visible and #aiChatScrollFrame:GetChildren() <= 1 then
+        addChatMessage("Samurai AI", "Hello! I'm your AI assistant. I can help you learn scripting, generate custom scripts, or just chat! Try saying '/ai make [script type]' to generate scripts!", true)
+    end
+end)
+
+discordBtn.MouseButton1Click:Connect(function()
+    if setclipboard then
+        setclipboard("https://discord.gg/BEvGWKK4")
+        updateStatus("Discord link copied!")
+    else
+        updateStatus("Discord: discord.gg/BEvGWKK4")
+    end
+end)
+
+creditsBtn.MouseButton1Click:Connect(function()
+    creditsFrame.Visible = true
+end)
+
+settingsMenuBtn.MouseButton1Click:Connect(function()
+    settingsFrame.Visible = true
+end)
+
+-- AI Commands Button Connections
+floatBtn.MouseButton1Click:Connect(function()
+    scriptBox.Text = generateAIScript("float")
+    aiCommandsFrame.Visible = false
+    updateStatus("Float script generated")
+    updateLineNumbers()
+    applySyntaxHighlighting()
+end)
+
+flyBtn.MouseButton1Click:Connect(function()
+    scriptBox.Text = generateAIScript("fly")
+    aiCommandsFrame.Visible = false
+    updateStatus("Fly script generated")
+    updateLineNumbers()
+    applySyntaxHighlighting()
+end)
+
+espBtn.MouseButton1Click:Connect(function()
+    scriptBox.Text = generateAIScript("esp")
+    aiCommandsFrame.Visible = false
+    updateStatus("ESP script generated")
+    updateLineNumbers()
+    applySyntaxHighlighting()
+end)
+
+teleportBtn.MouseButton1Click:Connect(function()
+    scriptBox.Text = generateAIScript("teleport")
+    aiCommandsFrame.Visible = false
+    updateStatus("Teleport script generated")
+    updateLineNumbers()
+    applySyntaxHighlighting()
+end)
+
+cframeflyBtn.MouseButton1Click:Connect(function()
+    scriptBox.Text = generateAIScript("cframefly")
+    aiCommandsFrame.Visible = false
+    updateStatus("CFrame fly script generated")
+    updateLineNumbers()
+    applySyntaxHighlighting()
+end)
+
+discordBtn2.MouseButton1Click:Connect(function()
+    if setclipboard then
+        setclipboard("https://discord.gg/BEvGWKK4")
+        updateStatus("Discord link copied!")
+    else
+        updateStatus("Discord: discord.gg/BEvGWKK4")
+    end
+    aiCommandsFrame.Visible = false
+end)
+
+creatorsBtn.MouseButton1Click:Connect(function()
+    scriptBox.Text = "-- Samurai Executor Creators\n-- Owner: Revborn\n-- Development Team: Samurai Scripting Team\n-- Special Thanks: Community Contributors\nprint('👑 Samurai Executor created by Revborn')\nprint('🛠 Developed by the Samurai Team')\nprint('💬 Join our Discord: discord.gg/BEvGWKK4')"
+    aiCommandsFrame.Visible = false
+    updateStatus("Creator info loaded")
+    updateLineNumbers()
+    applySyntaxHighlighting()
+end)
+
+chatBtn.MouseButton1Click:Connect(function()
+    aiChatFrame.Visible = true
+    aiCommandsFrame.Visible = false
+    -- Add welcome message if first time opening
+    if #aiChatScrollFrame:GetChildren() <= 1 then
+        addChatMessage("Samurai AI", "Hello! I'm your AI assistant. I can help you learn scripting, generate custom scripts, or just chat! Try saying '/ai make [script type]' to generate scripts!", true)
+    end
+end)
+
+-- AI Chat connections
+aiChatCloseBtn.MouseButton1Click:Connect(function()
+    aiChatFrame.Visible = false
+end)
+
+aiCommandsCloseBtn.MouseButton1Click:Connect(function()
+    aiCommandsFrame.Visible = false
+end)
+
+aiChatSendBtn.MouseButton1Click:Connect(function()
+    local message = aiChatInput.Text
+    if message:gsub("%s", "") ~= "" then
+        handleAIChat(message)
+        aiChatInput.Text = ""
+    end
+end)
+
+aiChatInput.FocusLost:Connect(function(enterPressed)
+    if enterPressed then
+        local message = aiChatInput.Text
+        if message:gsub("%s", "") ~= "" then
+            handleAIChat(message)
+            aiChatInput.Text = ""
+        end
+    end
+end)
+
+-- Settings window connections
+settingsCloseBtn.MouseButton1Click:Connect(function()
+    settingsFrame.Visible = false
+end)
+
+scriptsCloseBtn.MouseButton1Click:Connect(function()
+    scriptsFrame.Visible = false
+end)
+
+builtinCloseBtn.MouseButton1Click:Connect(function()
+    builtinFrame.Visible = false
+end)
+
+creditsCloseBtn.MouseButton1Click:Connect(function()
+    creditsFrame.Visible = false
+end)
+
+changelogsCloseBtn.MouseButton1Click:Connect(function()
+    changelogsFrame.Visible = false
+end)
+
+-- Theme button connections
+xenoBtn.MouseButton1Click:Connect(function()
+    applyTheme("Xeno")
+end)
+
+grayBtn.MouseButton1Click:Connect(function()
+    applyTheme("Gray")
+end)
+
+darkBtn.MouseButton1Click:Connect(function()
+    applyTheme("Dark")
+end)
+
+-- Settings button connections
+rainbowBtn.MouseButton1Click:Connect(function()
+    toggleRainbowEffect()
+end)
+
+lineNumbersBtn.MouseButton1Click:Connect(function()
+    toggleLineNumbers()
+end)
+
+saveBgBtn.MouseButton1Click:Connect(function()
+    settings.backgroundId = backgroundBox.Text
+    settings.backgroundName = backgroundNameBox.Text
+    saveSettings()
+    applyBackground()
+    updateStatus("Background saved and applied")
+end)
+
+saveConfirmBtn.MouseButton1Click:Connect(function()
+    if nameInput.Text:gsub("%s", "") == "" then
+        updateStatus("Please enter a script name")
+        return
+    end
+    
+    local newScript = {
+        name = nameInput.Text,
+        code = scriptBox.Text,
+        author = player.Name,
+        date = os.date("%m/%d/%Y")
+    }
+    
+    table.insert(savedScripts, newScript)
+    saveScriptsPermanently()
+    saveDialog.Visible = false
+    updateStatus("Script saved: " .. nameInput.Text)
+end)
+
+saveCancelBtn.MouseButton1Click:Connect(function()
+    saveDialog.Visible = false
+end)
+
+-- Enhanced Keyboard shortcuts
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if input.KeyCode == Enum.KeyCode.F9 then
+        frame.Visible = not frame.Visible
+        if frame.Visible then
+            updateLineNumbers()
+            applySyntaxHighlighting()
+        end
+    elseif input.KeyCode == Enum.KeyCode.F10 and frame.Visible then
+        executeScript(scriptBox.Text)
+    elseif input.KeyCode == Enum.KeyCode.F11 and frame.Visible then
+        scriptBox.Text = "-- ⚔️ Samurai Executor v4.0!\nprint(\"Hello World from Samurai!\")"
+        updateStatus("Script cleared")
+        updateLineNumbers()
+        applySyntaxHighlighting()
+    elseif input.KeyCode == Enum.KeyCode.F12 then
+        toggleRainbowEffect()
+    end
+end)
+
+-- Dragging functionality for main frame
+local dragStart = nil
+local startPos = nil
+
+titleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragStart = input.Position
+        startPos = frame.Position
+        
+        local connection
+        connection = input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                connection:Disconnect()
+            end
+        end)
+    end
+end)
+
+titleBar.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement and dragStart then
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Enhanced notification system
+local function showNotification(message, color)
+    local notif = Instance.new("Frame")
+    notif.Size = UDim2.new(0, 300, 0, 60)
+    notif.Position = UDim2.new(1, -320, 0, 20)
+    notif.BackgroundColor3 = color or themes[settings.theme].secondary
+    notif.BorderSizePixel = 0
+    notif.ZIndex = ZIndex.TopMost + 50
+    notif.Parent = gui
+    
+    local notifCorner = Instance.new("UICorner")
+    notifCorner.CornerRadius = UDim.new(0, 15)
+    notifCorner.Parent = notif
+    
+    local notifStroke = Instance.new("UIStroke")
+    notifStroke.Color = themes[settings.theme].accent
+    notifStroke.Thickness = 2
+    notifStroke.Parent = notif
+    
+    local notifText = Instance.new("TextLabel")
+    notifText.Size = UDim2.new(1, -20, 1, 0)
+    notifText.Position = UDim2.new(0, 10, 0, 0)
+    notifText.BackgroundTransparency = 1
+    notifText.Text = message
+    notifText.TextColor3 = themes[settings.theme].text
+    notifText.Font = Enum.Font.GothamBold
+    notifText.TextSize = 12
+    notifText.TextWrapped = true
+    notifText.ZIndex = ZIndex.TopMost + 51
+    notifText.Parent = notif
+    
+    -- Slide in animation
+    local slideIn = TweenService:Create(notif, TweenInfo.new(0.5, Enum.EasingStyle.Back), {
+        Position = UDim2.new(1, -320, 0, 20)
+    })
+    slideIn:Play()
+    
+    -- Auto-remove after 3 seconds
+    spawn(function()
+        wait(3)
+        local slideOut = TweenService:Create(notif, TweenInfo.new(0.3), {
+            Position = UDim2.new(1, 50, 0, 20),
+            BackgroundTransparency = 1
+        })
+        slideOut:Play()
+        slideOut.Completed:Connect(function()
+            notif:Destroy()
+        end)
+    end)
+end
+
+-- Enhanced button hover effects
+local function addHoverEffect(button, hoverColor)
+    local originalColor = button.BackgroundColor3
+    
+    button.MouseEnter:Connect(function()
+        local hoverTween = TweenService:Create(button, TweenInfo.new(0.2), {
+            BackgroundColor3 = hoverColor or Color3.fromRGB(
+                math.min(255, originalColor.R * 255 + 20),
+                math.min(255, originalColor.G * 255 + 20),
+                math.min(255, originalColor.B * 255 + 20)
+            )
+        })
+        hoverTween:Play()
+    end)
+    
+    button.MouseLeave:Connect(function()
+        local leaveTween = TweenService:Create(button, TweenInfo.new(0.2), {
+            BackgroundColor3 = originalColor
+        })
+        leaveTween:Play()
+    end)
+end
+
+-- Apply hover effects to all buttons
+addHoverEffect(runBtn, Color3.fromRGB(60, 255, 140))
+addHoverEffect(clearBtn, Color3.fromRGB(255, 100, 120))
+addHoverEffect(closeBtn, Color3.fromRGB(255, 100, 120))
+addHoverEffect(rainbowBtn)
+addHoverEffect(lineNumbersBtn)
+addHoverEffect(xenoBtn)
+addHoverEffect(grayBtn)
+addHoverEffect(darkBtn)
+addHoverEffect(saveBgBtn)
+addHoverEffect(saveConfirmBtn, Color3.fromRGB(60, 255, 140))
+addHoverEffect(saveCancelBtn)
+
+-- Initialize everything
+loadSettings()
+loadSavedScripts()
+applyTheme(settings.theme)
+applyBackground()
+updateLineNumbers()
+
+-- Set initial line numbers visibility
+if settings.lineNumbers == false then
+    toggleLineNumbers()
+end
+
+updateStatus("Samurai Executor v4.0 Ready")
+
+-- Welcome animation
+spawn(function()
+    wait(0.5)
+    showNotification("Welcome to Samurai Executor v4.0!", Color3.fromRGB(46, 204, 113))
+    wait(1)
+    showNotification("Press F9 to toggle interface", Color3.fromRGB(0, 162, 255))
+end)
+
+-- Auto-save functionality
+spawn(function()
+    while true do
+        wait(30) -- Auto-save every 30 seconds
+        saveSettings()
+        saveScriptsPermanently()
+    end
+end)
+
+-- Performance monitoring
+spawn(function()
+    while true do
+        wait(5)
+        local memoryUsage = collectgarbage("count")
+        if memoryUsage > 50000 then -- 50MB threshold
+            collectgarbage("collect")
+        end
+    end
+end)
+
+-- Auto-update line numbers every 0.5 seconds to ensure accuracy
+spawn(function()
+    while true do
+        wait(0.5)
+        if frame.Visible and settings.lineNumbers then
+            updateLineNumbers()
+        end
+    end
+end)
+
+-- Auto-apply syntax highlighting
+spawn(function()
+    while true do
+        wait(1)
+        if frame.Visible and settings.syntaxHighlighting then
+            applySyntaxHighlighting()
+        end
+    end
+end)
+
+print("🚀 Samurai Executor v4.0 Loaded Successfully!")
+print("📱 Press F9 to toggle interface")
+print("⚡ Press F10 to execute script")
+print("🗑 Press F11 to clear script")
+print("🌈 Press F12 to toggle rainbow effects")
+print("📊 Line numbers: " .. (settings.lineNumbers and "Enabled" or "Disabled"))
+print("🎨 Syntax highlighting: " .. (settings.syntaxHighlighting and "Enabled" or "Disabled"))
+print("🤖 AI Chat available in sidebar")
+print("👤 Your rank: " .. getUserRank())
+print("🔧 Detected executor: " .. detectExecutor())
+print("💎 Enhanced Xeno-style UI with advanced features!")
+print("✨ All UI issues have been fixed and optimized!")
